@@ -1,0 +1,41 @@
+{
+  "charcoal_round": {
+    "file": "cutouts/charcoal_round.png",
+    "size_px": [
+      894,
+      951
+    ],
+    "px_per_m": 876.9230769230769,
+    "base_y": 951,
+    "footprint_x": [
+      184,
+      754
+    ]
+  },
+  "corten_pair": {
+    "file": "cutouts/corten_pair.png",
+    "size_px": [
+      511,
+      977
+    ],
+    "px_per_m": 376.0,
+    "base_y": 975,
+    "footprint_x": [
+      80,
+      509
+    ]
+  },
+  "white_pair": {
+    "file": "cutouts/white_pair.png",
+    "size_px": [
+      320,
+      525
+    ],
+    "px_per_m": 402.22222222222223,
+    "base_y": 523,
+    "footprint_x": [
+      1,
+      303
+    ]
+  }
+}

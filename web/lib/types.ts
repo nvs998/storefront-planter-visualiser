@@ -1,0 +1,107 @@
+// Shape of public/data/manifest.json written by the Python pipeline.
+
+export type Assessment = {
+  shows_target_business?: number;
+  signage_text?: string;
+  is_exterior_street_view?: boolean;
+  entrance_visible?: boolean;
+  entrance_box?: number[];
+  existing_greenery?: string;
+  space_left_of_door?: boolean;
+  space_right_of_door?: boolean;
+  facade_tone?: string;
+  image_quality?: number;
+  bareness?: number;
+  reason?: string;
+};
+
+export type Attempt = {
+  source: "street_view" | "google_business_photo";
+  accepted: boolean;
+  reason: string;
+  image: string | null;
+  pano_id?: string;
+  view?: { distance_m: number; heading: number; fov: number; date: string; pano_id: string };
+  assessment?: Assessment;
+  authors?: string[];
+};
+
+export type Check = { check: string; pass: boolean; value?: number; value_m?: number };
+
+export type QA = {
+  stage: "step1" | "step2";
+  image: string;
+  send: boolean;
+  result: {
+    realism?: number;
+    planters_grounded?: boolean;
+    scale_plausible?: boolean;
+    perspective_plausible?: boolean;
+    blocks_entrance?: boolean;
+    product_matches_reference?: boolean;
+    building_altered?: boolean;
+    artifacts?: string;
+    verdict?: string;
+    reason?: string;
+  };
+};
+
+export type Render = {
+  product: string;
+  geometry: Record<string, unknown>;
+  checks: Check[];
+  step1_image?: string;
+  harmonise?: { accepted: boolean; reason?: string; outside_mean_abs_diff?: number; threshold?: number };
+  qa?: QA[];
+  outcome?: string;
+};
+
+export type Venue = {
+  place_id: string;
+  name: string;
+  address: string;
+  postcode: string;
+  primary_type: string;
+  rating_count: number;
+  website: string | null;
+  maps_uri: string | null;
+};
+
+export type Selected = {
+  venue: Venue;
+  dir: string;
+  status: string;
+  capture: {
+    source: string;
+    attribution: string;
+    attempts: Attempt[];
+    assessment: Assessment;
+    fov: number | null;
+    view?: Attempt["view"];
+    door_px?: number[];
+  };
+  renders: Render[];
+  product: string;
+  product_name: string;
+  final_image: string;
+  final_stage: "step1" | "step2";
+};
+
+export type Rejected = {
+  stage: string;
+  name: string;
+  address: string;
+  reason: string;
+  dir?: string;
+  attempts?: Attempt[];
+};
+
+export type Manifest = {
+  generated_at: string;
+  runtime_s: number;
+  models: { vision: string; image: string | null };
+  search: { areas: string[]; queries: string[] };
+  funnel: Record<string, number>;
+  selected: Selected[];
+  rejected: Rejected[];
+};
