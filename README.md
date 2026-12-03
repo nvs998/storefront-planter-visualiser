@@ -41,7 +41,10 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python -m planters run                 # ~3 venues, writes ../web/public/data/
 python -m planters run --no-harmonise  # deterministic compositing only (no image model)
-python -m planters run --areas "Peckham, London" "Brixton, London"
+python -m planters run --areas "Peckham, London" "Brixton, London"   # new areas always re-query
+python -m planters run --fresh         # re-query Places instead of reusing candidates.json
+python -m planters discover            # step 1 only: writes candidates.json + rejected.json, prints a table
+python -m planters capture --limit 5   # step 1 (or reuse candidates.json) + frontage capture only -> captures.json
 python tools/venues_md.py              # refresh the venue table in design.md
 ```
 

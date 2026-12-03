@@ -14,6 +14,14 @@ from . import config
 BASE = "https://generativelanguage.googleapis.com/v1beta"
 
 
+class GeminiError(RuntimeError):
+    """An error response from the Gemini API; status_code lets callers tell fatal from transient."""
+
+    def __init__(self, status_code: int, message: str):
+        super().__init__(message)
+        self.status_code = status_code
+
+
 def _headers() -> dict:
     return {"x-goog-api-key": config.GEMINI_API_KEY, "Content-Type": "application/json"}
 
@@ -25,7 +33,7 @@ def _post(url: str, body: dict, timeout: float = 120) -> dict:
             time.sleep(4 * (attempt + 1))
             continue
         if r.status_code >= 400:
-            raise RuntimeError(f"Gemini {r.status_code}: {r.text[:400]}")
+            raise GeminiError(r.status_code, f"Gemini {r.status_code}: {r.text[:400]}")
         return r.json()
     raise RuntimeError("unreachable")
 

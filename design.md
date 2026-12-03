@@ -32,11 +32,11 @@ The pipeline is a batch job in Python. The website is a static Next.js export th
 | Not a destination | < 2,500 reviews | Very high counts are chains or tourist venues with their own designers |
 | Has a street address | address starts with a number | Drops units inside markets, stations and malls, which have no frontage |
 
-Survivors are ordered by a weak prior (closest to ~250 reviews, meaning established but small) and captured until there are `limit + 3` usable frontages, capped at 14 candidates per run for cost.
+Survivors are ordered by a weak prior (closest to ~250 reviews, meaning established but small) and captured in rounds. Each round captures the number of venues still needed plus `CAPTURE_SPARES` (3), ranks them and renders them best-first. If renders fail and the run is still short of `limit` venues that passed QA, another round captures more. It stops at the target, when candidates run out, or at `MAX_CANDIDATES_TO_CAPTURE` (30) candidates per run for cost. A shortfall is logged and the command exits non-zero.
 
 **Vision judgement on the frontage itself.** Each captured image goes to a vision model (Gemini Flash) with the prompt in `pipeline/planters/judge.py::FRONTAGE_PROMPT`. Important design choice: **the model reports observations, and my code applies the bar.** It returns JSON (is this the named business, door bounding box, is the door fully in frame, obstructions, existing greenery none/some/lots, clear pavement left/right, facade tone, quality 1-5, bareness 0-10). `framing_verdict()` then decides. That keeps the accept bar explicit, testable and tunable without re-prompting, and stops the model from talking itself into a "yes".
 
-**Ranking.** Accepted venues are sorted by `bareness` (how much planters would visibly improve the entrance), then image quality. The top 3 are rendered. Venues already dressed with "lots" of greenery are rejected outright: they're not prospects.
+**Ranking.** Accepted venues are sorted by `bareness` (how much planters would visibly improve the entrance), then image quality. They are rendered in that order until 3 have passed QA. Venues already dressed with "lots" of greenery are rejected outright: they're not prospects.
 
 ### Venues selected by the last run
 
@@ -51,7 +51,7 @@ _Run the pipeline to populate this section._
 ### Framing from location and panorama data
 
 1. **Find panoramas.** The Street View *metadata* endpoint snaps a lat/lng to the nearest outdoor panorama. I probe the venue's point plus four points 15 m north, east, south and west. That gives a few distinct camera positions along the street: often one across the road (frontal) and some along the pavement (oblique). Panos are de-duplicated by `pano_id`.
-2. **Reject bad positions before downloading anything.** Panos closer than 4 m show a slice of the door, and panos further than 35 m make the door a few pixels tall. Imagery older than 6 years may show a different business. The remaining panos are ordered by closeness to ~10 m, the across-the-street sweet spot.
+2. **Reject bad positions before downloading anything.** Panos closer than 4 m show a slice of the door, and panos further than 35 m make the door a few pixels tall. Imagery older than 6 years may show a different business. User-contributed panoramas are dropped too: the metadata endpoint returns them even with `source=outdoor`, and they are mostly business interiors and virtual tours. They are recognised by a `copyright` other than "© <year> Google". The remaining panos are ordered by closeness to ~10 m, the across-the-street sweet spot.
 3. **Aim the camera.** `heading` is the compass bearing from the *panorama's* location to the venue: `atan2(sin Δλ·cos φ₂, cos φ₁·sin φ₂ − sin φ₁·cos φ₂·cos Δλ)`. Using the pano's actual location, not the probe point, is what makes the shop land in the centre of the frame.
 4. **Choose field of view from distance.** I want ~9 m of frontage in frame: `fov = 2·atan(4.5 / distance)`, clamped to 45-90°. Pitch is fixed at 0° (level camera). That keeps verticals vertical, and it puts the horizon exactly on the centre row, which the scale maths in §3 relies on.
 5. Image size is 640×640, the Static API's maximum. That's a real quality ceiling (see Limitations).
@@ -66,7 +66,9 @@ Up to 3 panoramas are tried in order. Each image goes through the vision judge, 
 - the door is obstructed by more than a third (a van, bus stop or scaffolding)
 - the door is shorter than 14% of the frame height (too far away to place products accurately)
 - quality is below 3/5
-- there's no clear pavement on either side of the door
+- there's no clear pavement on either side of the door, or every side with space has a person or object standing in it (`people_or_objects_left/right`)
+
+Among accepted frames, one with nobody and nothing either side of the door is preferred. The first such frame ends the search. Otherwise the remaining panoramas are still tried, and the frame with the fewest occupied sides is used.
 
 **Fallback: Google Business photos.** If all panoramas fail, the pipeline pulls up to 4 of the venue's Places photos and runs the same judge and bar. These are often interiors or food, and the judge filters those out. An accepted photo is cropped to a square around the door so the rest of the pipeline sees one format. Its camera is unknown, so the depth correction in §3 uses a conservative constant instead of geometry. **If nothing passes, the venue is rejected** and the next candidate is tried. Every attempt is saved and shown on the site with its reason, so the decision trail can be audited.
 
@@ -160,6 +162,8 @@ In every case: blur faces and plates before storage, attribute the source on the
 - **Door detection by a general vision model** is approximate (bounding-box error of a few percent becomes a scale error of a few percent). A dedicated detector, or a segmentation of the door, would tighten it.
 - **Single light model.** The contact shadow assumes overcast or diffuse light. Hard sun with long cast shadows is left to step 2, which may be rejected.
 - **Product sizes are assumed** until the client supplies spec sheets.
+- **Places with no `primaryType` pass the type filter.** Some Google listings have no type, and the filter only rejects a type that is present and not allowed (`places.discover()`). Those venues reach the vision judge, which still checks for a street-facing frontage.
+- **The duplicate-name chain check only sees our own results.** A chain with a single branch in the searched areas passes unless it's on the `CHAINS` list. And two unrelated venues that share a name (two different "Rose Café"s) are both rejected as a chain. A brand-level check (website domain, or a Places search for the name across London) would fix both.
 - **The vision judge can be wrong**, which is why its output feeds code thresholds, and why everything it decided is shown on the site for audit.
 
 ## 6. Cost per venue (rough)

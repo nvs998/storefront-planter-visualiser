@@ -1,12 +1,14 @@
 """Street View framing: pick panoramas near a venue and aim the camera at it."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import date
 
 import httpx
 
 from . import config, geo
+from .places import check_response
 
 META_URL = "https://maps.googleapis.com/maps/api/streetview/metadata"
 IMG_URL = "https://maps.googleapis.com/maps/api/streetview"
@@ -32,9 +34,19 @@ def _meta(lat: float, lng: float, client: httpx.Client) -> dict | None:
         META_URL,
         params={"location": f"{lat},{lng}", "radius": 30, "source": "outdoor", "key": config.GOOGLE_MAPS_API_KEY},
     )
-    r.raise_for_status()
+    check_response(r, "Street View metadata API")
     j = r.json()
     return j if j.get("status") == "OK" else None
+
+
+_GOOGLE_COPYRIGHT = re.compile(r"^©\s*(\d{4}\s+)?Google$")
+
+
+def _is_google(copyright_: str) -> bool:
+    """Google's own car/trekker imagery reports '© <year> Google'. User-contributed panoramas
+    (business interiors, virtual tours) report the contributor's name, and the metadata
+    endpoint returns them even with source=outdoor."""
+    return bool(_GOOGLE_COPYRIGHT.match(copyright_.strip()))
 
 
 def _age_years(d: str) -> float:
@@ -65,7 +77,10 @@ def candidate_views(lat: float, lng: float, client: httpx.Client) -> tuple[list[
             fov=round(geo.fov_for(d, config.SV_TARGET_FACADE_WIDTH_M, config.SV_FOV_MIN, config.SV_FOV_MAX), 1),
         )
         seen[v.pano_id] = v
-        if not (config.SV_MIN_PANO_DISTANCE_M <= d <= config.SV_MAX_PANO_DISTANCE_M):
+        copyright_ = m.get("copyright", "")
+        if config.SV_GOOGLE_ONLY and not _is_google(copyright_):
+            rejected.append({"pano_id": v.pano_id, "reason": f"third-party panorama ({copyright_ or 'no copyright'}), often an interior"})
+        elif not (config.SV_MIN_PANO_DISTANCE_M <= d <= config.SV_MAX_PANO_DISTANCE_M):
             rejected.append({"pano_id": v.pano_id, "reason": f"pano {d:.0f} m from venue (outside {config.SV_MIN_PANO_DISTANCE_M}-{config.SV_MAX_PANO_DISTANCE_M} m)"})
         elif _age_years(v.date) > config.SV_MAX_AGE_YEARS:
             rejected.append({"pano_id": v.pano_id, "reason": f"imagery from {v.date}, older than {config.SV_MAX_AGE_YEARS} years"})
@@ -83,5 +98,5 @@ def fetch(view: View, client: httpx.Client) -> bytes:
             "fov": view.fov, "pitch": view.pitch, "return_error_code": "true", "key": config.GOOGLE_MAPS_API_KEY,
         },
     )
-    r.raise_for_status()
+    check_response(r, "Street View Static API")
     return r.content
