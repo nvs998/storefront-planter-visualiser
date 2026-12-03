@@ -1,0 +1,167 @@
+{
+  "ok": true,
+  "source": "street_view",
+  "assessment": {
+    "shows_target_business": 1.0,
+    "signage_text": "UG HAIR EXTENSION LONDON 592 6568 www.thepassionhair.uk THE PASSION UG HAIR EXTENSION",
+    "is_exterior_street_view": true,
+    "entrance_visible": true,
+    "entrance_box": [
+      248,
+      488,
+      777,
+      613
+    ],
+    "entrance_fully_in_frame": true,
+    "entrance_obstructed": false,
+    "existing_greenery": "none",
+    "space_left_of_door": false,
+    "space_right_of_door": true,
+    "people_or_objects_left": true,
+    "people_or_objects_right": false,
+    "vehicle_in_front_left": false,
+    "vehicle_in_front_right": false,
+    "outdoor_seating_or_furniture": false,
+    "other_doors": [],
+    "ground_y_left": 800,
+    "ground_y_right": 755,
+    "facade_tone": "dark",
+    "image_quality": 4,
+    "bareness": 8,
+    "reason": "The salon entrance is fully visible with a sleek dark facade and open pavement to the right, though a pedestrian is standing directly to the left."
+  },
+  "fov": 45.8,
+  "door": [
+    312,
+    158,
+    392,
+    497
+  ],
+  "view": {
+    "pano_id": "u4Um9phuX0a9-Ex-LHQ6_A",
+    "pano_lat": 51.55056221920288,
+    "pano_lng": -0.07527070289019215,
+    "date": "2026-09",
+    "distance_m": 10.7,
+    "heading": 350.9,
+    "fov": 45.8,
+    "pitch": 0.0
+  },
+  "other_doors": [],
+  "attribution": "Street View imagery \u00a9 Google",
+  "attempts": [
+    {
+      "source": "street_view",
+      "pano_id": "CAoSHENJQUJJaEFEeWNUakZRR2ZJR2ZSN1N3QUFYbFc.",
+      "accepted": false,
+      "reason": "third-party panorama (\u00a9 Trusted Virtual Tours), often an interior",
+      "image": null
+    },
+    {
+      "source": "street_view",
+      "pano_id": "CAoSF0NJSE0wb2dLRUlDQWdJQzR6WW42b1FF",
+      "accepted": false,
+      "reason": "third-party panorama (\u00a9 Trusted Photography), often an interior",
+      "image": null
+    },
+    {
+      "source": "street_view",
+      "pano_id": "CAoSF0NJSE0wb2dLRUlDQWdJQ2swcUN2cHdF",
+      "accepted": false,
+      "reason": "third-party panorama (\u00a9 Mason360 Image), often an interior",
+      "image": null
+    },
+    {
+      "source": "street_view",
+      "view": {
+        "pano_id": "u4Um9phuX0a9-Ex-LHQ6_A",
+        "pano_lat": 51.55056221920288,
+        "pano_lng": -0.07527070289019215,
+        "date": "2026-09",
+        "distance_m": 10.7,
+        "heading": 350.9,
+        "fov": 45.8,
+        "pitch": 0.0
+      },
+      "accepted": true,
+      "reason": "accepted",
+      "assessment": {
+        "shows_target_business": 1.0,
+        "signage_text": "UG HAIR EXTENSION LONDON 592 6568 www.thepassionhair.uk THE PASSION UG HAIR EXTENSION",
+        "is_exterior_street_view": true,
+        "entrance_visible": true,
+        "entrance_box": [
+          248,
+          488,
+          777,
+          613
+        ],
+        "entrance_fully_in_frame": true,
+        "entrance_obstructed": false,
+        "existing_greenery": "none",
+        "space_left_of_door": false,
+        "space_right_of_door": true,
+        "people_or_objects_left": true,
+        "people_or_objects_right": false,
+        "vehicle_in_front_left": false,
+        "vehicle_in_front_right": false,
+        "outdoor_seating_or_furniture": false,
+        "other_doors": [],
+        "ground_y_left": 800,
+        "ground_y_right": 755,
+        "facade_tone": "dark",
+        "image_quality": 4,
+        "bareness": 8,
+        "reason": "The salon entrance is fully visible with a sleek dark facade and open pavement to the right, though a pedestrian is standing directly to the left."
+      },
+      "image": "attempt_sv0.jpg",
+      "chosen": true
+    },
+    {
+      "source": "street_view",
+      "view": {
+        "pano_id": "CeadlVMzkBTD5c0g7FTcAg",
+        "pano_lat": 51.55065713771312,
+        "pano_lng": -0.07504676965818283,
+        "date": "2026-09",
+        "distance_m": 17.2,
+        "heading": 269.9,
+        "fov": 29.4,
+        "pitch": 0.0
+      },
+      "accepted": true,
+      "reason": "accepted",
+      "assessment": {
+        "shows_target_business": 1.0,
+        "signage_text": "THE PASSION CHANGE STARTS WITH ME",
+        "is_exterior_street_view": true,
+        "entrance_visible": true,
+        "entrance_box": [
+          447,
+          412,
+          708,
+          517
+        ],
+        "entrance_fully_in_frame": true,
+        "entrance_obstructed": false,
+        "existing_greenery": "none",
+        "space_left_of_door": false,
+        "space_right_of_door": true,
+        "people_or_objects_left": true,
+        "people_or_objects_right": false,
+        "vehicle_in_front_left": false,
+        "vehicle_in_front_right": false,
+        "outdoor_seating_or_furniture": false,
+        "other_doors": [],
+        "ground_y_left": 711,
+        "ground_y_right": 711,
+        "facade_tone": "dark",
+        "image_quality": 4,
+        "bareness": 7,
+        "reason": "The salon features a sleek black shopfront with clear pavement space suitable for planters to the right of the entrance, while the left side is blocked by rubbish bags and a traffic pole."
+      },
+      "image": "attempt_sv1.jpg"
+    }
+  ],
+  "saved_at": "2026-12-03T20:09:37+00:00"
+}

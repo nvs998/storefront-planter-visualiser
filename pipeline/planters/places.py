@@ -126,6 +126,17 @@ def search(query: str, client: httpx.Client) -> list[Venue]:
     return out
 
 
+def _type_rank(primary_type: str) -> float:
+    """Index of the first CAPTURE_TYPE_PRIORITY group matching the type ("*_restaurant" matches any
+    type ending in _restaurant). Unmatched types rank just before the last group (cafes)."""
+    t = primary_type or ""
+    for i, group in enumerate(config.CAPTURE_TYPE_PRIORITY):
+        for pat in group:
+            if t == pat or (pat.startswith("*") and t.endswith(pat[1:])):
+                return i
+    return len(config.CAPTURE_TYPE_PRIORITY) - 1.5
+
+
 def discover(client: httpx.Client) -> tuple[list[Venue], list[dict]]:
     """Return (candidates that pass the cheap filters, rejections with reasons)."""
     seen: dict[str, Venue] = {}
@@ -163,7 +174,7 @@ def discover(client: httpx.Client) -> tuple[list[Venue], list[dict]]:
         else:
             keep.append(v)
     # Prior: mid-sized review counts first (established but not a destination).
-    keep.sort(key=lambda v: abs(v.rating_count - config.TARGET_REVIEW_COUNT))
+    keep.sort(key=lambda v: (_type_rank(v.primary_type), abs(v.rating_count - config.TARGET_REVIEW_COUNT)))
     return keep, rejected
 
 

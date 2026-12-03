@@ -1,0 +1,101 @@
+{
+  "ok": true,
+  "source": "street_view",
+  "assessment": {
+    "shows_target_business": 1.0,
+    "signage_text": "139 Glasshouse Salon",
+    "is_exterior_street_view": true,
+    "entrance_visible": true,
+    "entrance_box": [
+      451,
+      329,
+      679,
+      532
+    ],
+    "entrance_fully_in_frame": true,
+    "entrance_obstructed": false,
+    "existing_greenery": "none",
+    "space_left_of_door": true,
+    "space_right_of_door": true,
+    "people_or_objects_left": false,
+    "people_or_objects_right": false,
+    "vehicle_in_front_left": false,
+    "vehicle_in_front_right": false,
+    "outdoor_seating_or_furniture": false,
+    "other_doors": [],
+    "ground_y_left": 678,
+    "ground_y_right": 676,
+    "facade_tone": "mid",
+    "image_quality": 4,
+    "bareness": 8,
+    "reason": "Clear street-level view of Glasshouse Salon showing an unobstructed entrance with generous empty pavement space ideal for flanking planters."
+  },
+  "fov": 49.8,
+  "door": [
+    210,
+    288,
+    340,
+    434
+  ],
+  "view": {
+    "pano_id": "jBoz9yWWwoXuUKgdgCBrYQ",
+    "pano_lat": 51.53879447763215,
+    "pano_lng": -0.05689173795779354,
+    "date": "2026-09",
+    "distance_m": 9.7,
+    "heading": 298.3,
+    "fov": 49.8,
+    "pitch": 0.0
+  },
+  "other_doors": [],
+  "attribution": "Street View imagery \u00a9 Google",
+  "attempts": [
+    {
+      "source": "street_view",
+      "view": {
+        "pano_id": "jBoz9yWWwoXuUKgdgCBrYQ",
+        "pano_lat": 51.53879447763215,
+        "pano_lng": -0.05689173795779354,
+        "date": "2026-09",
+        "distance_m": 9.7,
+        "heading": 298.3,
+        "fov": 49.8,
+        "pitch": 0.0
+      },
+      "accepted": true,
+      "reason": "accepted",
+      "assessment": {
+        "shows_target_business": 1.0,
+        "signage_text": "139 Glasshouse Salon",
+        "is_exterior_street_view": true,
+        "entrance_visible": true,
+        "entrance_box": [
+          451,
+          329,
+          679,
+          532
+        ],
+        "entrance_fully_in_frame": true,
+        "entrance_obstructed": false,
+        "existing_greenery": "none",
+        "space_left_of_door": true,
+        "space_right_of_door": true,
+        "people_or_objects_left": false,
+        "people_or_objects_right": false,
+        "vehicle_in_front_left": false,
+        "vehicle_in_front_right": false,
+        "outdoor_seating_or_furniture": false,
+        "other_doors": [],
+        "ground_y_left": 678,
+        "ground_y_right": 676,
+        "facade_tone": "mid",
+        "image_quality": 4,
+        "bareness": 8,
+        "reason": "Clear street-level view of Glasshouse Salon showing an unobstructed entrance with generous empty pavement space ideal for flanking planters."
+      },
+      "image": "attempt_sv0.jpg",
+      "chosen": true
+    }
+  ],
+  "saved_at": "2026-12-03T19:49:05+00:00"
+}

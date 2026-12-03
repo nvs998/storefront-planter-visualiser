@@ -42,6 +42,9 @@ def main() -> None:
     r.add_argument("--no-harmonise", action="store_true", help="skip the AI shadow/lighting pass")
     r.add_argument("--areas", nargs="*", help="override search areas, e.g. 'Peckham, London' (implies --fresh)")
     r.add_argument("--fresh", action="store_true", help="re-query Google Places instead of loading candidates.json")
+    r.add_argument("--only", nargs="+", metavar="PLACE_ID", help="re-run only these venues (place ids from candidates.json)")
+    r.add_argument("--render-only", action="store_true",
+                   help="skip capture: reuse each venue's saved capture.json/capture.png and only render + QA")
     sub.add_parser("discover", help="step 1 only: search Places, filter, write candidates.json and rejected.json")
     c = sub.add_parser("capture", help="discovery (or candidates.json) then frontage capture only; writes captures.json")
     c.add_argument("--limit", type=int, default=5, help="number of candidates to capture")
@@ -71,8 +74,8 @@ def main() -> None:
             config.SEARCH_AREAS = args.areas
 
         # Saved candidates came from the default areas, so new areas always re-query.
-        m = run(limit=args.limit, fresh=args.fresh or bool(args.areas))
-        if len(m["selected"]) < args.limit:  # manifest is still written; non-zero exit flags the shortfall
+        m = run(limit=args.limit, fresh=args.fresh or bool(args.areas), only=args.only, render_only=args.render_only)
+        if len(m["selected"]) < min(args.limit, len(args.only or [None] * args.limit)):  # manifest is still written; non-zero exit flags the shortfall
             sys.exit(f"only {len(m['selected'])}/{args.limit} venues passed QA: raise MAX_CANDIDATES_TO_CAPTURE, "
                      f"add --areas, or use --fresh")
     except FatalAPIError as e:  # bad key / billing / API disabled: no point trying further venues

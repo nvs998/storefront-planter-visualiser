@@ -43,6 +43,8 @@ python -m planters run                 # ~3 venues, writes ../web/public/data/
 python -m planters run --no-harmonise  # deterministic compositing only (no image model)
 python -m planters run --areas "Peckham, London" "Brixton, London"   # new areas always re-query
 python -m planters run --fresh         # re-query Places instead of reusing candidates.json
+python -m planters run --only <place_id> ...       # re-run specific venues
+python -m planters run --only <place_id> ... --render-only   # reuse saved capture.json/capture.png: render + QA only
 python -m planters discover            # step 1 only: writes candidates.json + rejected.json, prints a table
 python -m planters capture --limit 5   # step 1 (or reuse candidates.json) + frontage capture only -> captures.json
 python tools/venues_md.py              # refresh the venue table in design.md
@@ -67,7 +69,7 @@ Import the repo in Vercel and set **Root Directory = `web`**. The framework is d
 
 - **Door = reference object:** a UK commercial door is ~2.05 m tall including the frame. Doors with fanlights (height/width ≥ 2.9) use a 0.85 m leaf width instead.
 - **Product dimensions** are assumed (e.g. charcoal pot 0.65 m diameter) because the brief doesn't give them. Replace them in `catalog/products.json`.
-- **Planters stand 0.35 m in front of the facade, 0.25 m clear of the door.**
+- **Planters stand 0.35 m in front of the facade, 0.25 m clear of the door.** They may slide to 0.10 m (or flush with the frame edge) to avoid a neighbouring door or the frame edge.
 - **Street View images are 640×640**, the API maximum. That is the main visual-quality ceiling (see design.md §5).
 - **Catalogue cut-outs** were made once with `tools/prepare_catalog.py`, using an ISNet ONNX matting model and measured polygons. It isn't needed to run the pipeline.
 - **This is an internal prototype.** Google's terms don't permit sending edited Street View imagery to owners. The production route is in design.md §4.

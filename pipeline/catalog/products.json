@@ -52,6 +52,7 @@
           ]
         ]
       ],
+      "body_bottom_arc_px": 24,
       "foliage_alpha": {
         "low": 0.12,
         "high": 0.55

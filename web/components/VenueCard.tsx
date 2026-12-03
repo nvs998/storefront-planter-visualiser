@@ -93,9 +93,15 @@ export default function VenueCard({ s, index }: { s: Selected; index: number }) 
           <h3>Gates</h3>
           <ul className="checks">
             {render.checks.map((c) => (
-              <li key={c.check} className={c.pass ? "pass" : "fail"}>
-                {c.pass ? "✓" : "✗"} {c.check}
-                {c.value !== undefined ? ` (${c.value})` : c.value_m !== undefined ? ` (${c.value_m} m)` : ""}
+              <li key={c.check} className={c.skipped ? "" : c.pass ? "pass" : "fail"}>
+                {c.skipped ? "–" : c.pass ? "✓" : "✗"} {c.check}
+                {c.skipped
+                  ? ` (skipped: side dropped${c.reason ? `, ${c.reason}` : ""})`
+                  : c.gap_m !== undefined
+                    ? ` (gap ${c.gap_m} m${c.slide_m ? `, slid ${c.slide_m} m for ${(c.slid_for ?? []).join(", ")}` : ""})`
+                  : Array.isArray(c.value)
+                    ? c.value.length ? ` (blocked: ${c.value.map((h) => h.side).join(", ")})` : ""
+                    : c.value !== undefined ? ` (${c.value})` : c.value_m !== undefined ? ` (${c.value_m} m)` : ""}
               </li>
             ))}
             {render.harmonise && (

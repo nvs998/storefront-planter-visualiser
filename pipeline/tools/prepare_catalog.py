@@ -48,6 +48,25 @@ def poly_mask(shape, polys, offset) -> np.ndarray:
     return m.astype(np.float32) / 255.0
 
 
+def with_bottom_arc(poly: list[list[int]], sag: float, n: int = 48) -> list[list[float]]:
+    """Replace a polygon's flat bottom edge (its two lowest, adjacent points) with a downward
+    elliptical arc: the ends rise by `sag` px and the middle stays on the original bottom line.
+    A round pot seen from slightly above has a curved base, not a straight one. Mask only:
+    base_y / footprint in products.json are unchanged (the arc's lowest point is the old base)."""
+    i, j = sorted(sorted(range(len(poly)), key=lambda k: poly[k][1])[-2:])
+    if j - i != 1 and not (i == 0 and j == len(poly) - 1):
+        raise ValueError("the two lowest points of the body polygon are not adjacent")
+    a_idx, b_idx = (i, j) if j - i == 1 else (j, i)  # edge runs a -> b in polygon order
+    (ax, ay), (bx, by) = poly[a_idx], poly[b_idx]
+    y_base = max(ay, by)
+    xc, half = (ax + bx) / 2, abs(bx - ax) / 2
+    arc = []
+    for t in np.linspace(0, 1, n):
+        x = ax + (bx - ax) * t
+        arc.append([x, y_base - sag + sag * np.sqrt(max(0.0, 1 - ((x - xc) / half) ** 2))])
+    return poly[: a_idx] + arc + poly[b_idx + 1:] if b_idx > a_idx else arc + poly[b_idx + 1: a_idx]
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True, help="ISNet ONNX model path")
@@ -84,7 +103,10 @@ def main() -> None:
             foliage *= 1.0 - ((hsv[..., 0] >= h0) & (hsv[..., 0] <= h1)).astype(np.float32)
         if p.get("exclude_regions"):
             foliage *= 1.0 - poly_mask(crop.shape[:2], p["exclude_regions"], (x0, y0))
-        body = poly_mask(crop.shape[:2], p["body_polygons"], (x0, y0))
+        body_polys = p["body_polygons"]
+        if p.get("body_bottom_arc_px"):  # round pots: curved base instead of a flat one
+            body_polys = [with_bottom_arc(poly, p["body_bottom_arc_px"]) for poly in body_polys]
+        body = poly_mask(crop.shape[:2], body_polys, (x0, y0))
         alpha = np.maximum(foliage, body)
         # drop specks
         n, lab, st, _ = cv2.connectedComponentsWithStats((alpha > 0.5).astype(np.uint8))

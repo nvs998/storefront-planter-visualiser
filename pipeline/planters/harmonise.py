@@ -1,8 +1,9 @@
 """Step 2 of compositing: an image model improves shadows and lighting, under constraints.
 
 The model sees the whole composite, but we only keep two things from its output:
-  1. pixels inside the edit zone (a ring of pavement around each planter base), so
-     it can paint believable shadows/grounding;
+  1. pixels inside the edit zone (the pavement around each planter base: about 1.5x the
+     footprint width and +-0.25x the planter height around the base row, product pixels
+     excluded), so it can repaint believable shadows/grounding;
   2. a heavily blurred luminance ratio over the product, so the planter picks up the
      scene's light direction without any of its shape, texture or colour changing.
 Everything else is copied back from the deterministic composite, so the building is
@@ -37,8 +38,27 @@ def _to_size(img: np.ndarray, W: int, H: int) -> np.ndarray:
     return cv2.resize(img, (W, H), interpolation=cv2.INTER_AREA)
 
 
+def edit_zone(comp: CompositeResult) -> np.ndarray:
+    """Widen step 1's shadow ring into a pavement band around each base, so the model can repaint
+    the whole shadow area: EDIT_ZONE_WIDTH_X_FOOTPRINT x footprint width wide, +-EDIT_ZONE_BAND_X_HEIGHT
+    x planter height around the base row. Product pixels are excluded outright (alpha > 0.02), so
+    none of the product's own pixels can come from the model."""
+    H, W = comp.image.shape[:2]
+    band = np.zeros((H, W), np.float32)
+    for pl in comp.placements:
+        fw, ph = pl.foot_x1 - pl.foot_x0, pl.base_y - pl.y0
+        cxp, half_w = (pl.foot_x0 + pl.foot_x1) / 2, config.EDIT_ZONE_WIDTH_X_FOOTPRINT * fw / 2
+        half_h = config.EDIT_ZONE_BAND_X_HEIGHT * ph
+        cv2.rectangle(band, (int(cxp - half_w), int(pl.base_y - half_h)), (int(cxp + half_w), int(pl.base_y + half_h)), 1.0, -1)
+    band = cv2.GaussianBlur(band, (0, 0), 3)
+    z = np.maximum(comp.edit_zone, band)
+    z[comp.product_alpha > 0.02] = 0
+    return z
+
+
 def harmonise(comp: CompositeResult, reference_png: bytes) -> tuple[np.ndarray | None, dict]:
     H, W = comp.image.shape[:2]
+    zone = edit_zone(comp)
     ok, enc = cv2.imencode(".png", comp.image)
     raw = gemini.edit_image(PROMPT, [(enc.tobytes(), "image/png"), (reference_png, "image/png")])
     gen = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
@@ -47,7 +67,7 @@ def harmonise(comp: CompositeResult, reference_png: bytes) -> tuple[np.ndarray |
     gen = _to_size(gen, W, H)
 
     # 1. did the model keep the scene where it was?
-    protect = cv2.dilate(((comp.product_alpha > 0.05) | (comp.edit_zone > 0.05)).astype(np.uint8),
+    protect = cv2.dilate(((comp.product_alpha > 0.05) | (zone > 0.05)).astype(np.uint8),
                          np.ones((15, 15), np.uint8)) == 0
     diff = np.abs(cv2.GaussianBlur(gen, (0, 0), 1.5).astype(np.float32) -
                   cv2.GaussianBlur(comp.image, (0, 0), 1.5).astype(np.float32)).mean(axis=2)
@@ -59,7 +79,7 @@ def harmonise(comp: CompositeResult, reference_png: bytes) -> tuple[np.ndarray |
 
     out = comp.image.astype(np.float32)
     # 2. shadows: take the model's pixels inside the edit zone only
-    z = comp.edit_zone[..., None]
+    z = zone[..., None]
     out = gen.astype(np.float32) * z + out * (1 - z)
 
     # 3. relight: low-frequency luminance gain on the product only

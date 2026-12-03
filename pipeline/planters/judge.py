@@ -20,6 +20,10 @@ Look at the photo and answer ONLY with JSON matching this schema:
   "space_right_of_door": boolean,
   "people_or_objects_left": boolean,      // a person (standing, sitting, passing), bike, bin, A-board, table or other object is where a planter would stand just left of the door
   "people_or_objects_right": boolean,     // same, just right of the door
+  "vehicle_in_front_left": boolean,       // a parked or stopped car, van, bus or bike at the kerb directly in front of the spot left of the door (hides it or blocks the pavement)
+  "vehicle_in_front_right": boolean,      // same, right of the door
+  "outdoor_seating_or_furniture": boolean, // tables, chairs, benches, parasols or display stands belonging to THIS venue set out on the pavement in front of it
+  "other_doors": [[ymin, xmin, ymax, xmax]], // every OTHER door in frame (neighbours' shops, flat entrances, fire exits, side doors), normalised 0-1000; [] if none
   "ground_y_left": integer,               // 0-1000: image row where the pavement meets the building just left of the door (-1 if not visible)
   "ground_y_right": integer,              // same, just right of the door. Differs from the door threshold if there is a step or recess.
   "facade_tone": "dark" | "light" | "warm" | "mid", // dominant colour of the shopfront around the door: dark (black/navy/dark green), light (white/cream/pastel), warm (brick, timber, terracotta), mid (grey, other)
@@ -76,21 +80,35 @@ def framing_verdict(a: dict, img_h: int) -> tuple[bool, str]:
         return False, f"image quality {a.get('image_quality')}/5"
     if a.get("existing_greenery") == "lots":
         return False, "frontage already dressed with greenery: not a prospect"
+    if a.get("outdoor_seating_or_furniture"):
+        return False, "pavement already in use (seating/furniture)"
     if not (a.get("space_left_of_door") or a.get("space_right_of_door")):
         return False, "no clear pavement beside the door for a planter"
     if not (side_free(a, "left") or side_free(a, "right")):
-        return False, "pavement beside the door occupied by people or objects"
+        return False, "pavement beside the door occupied by people, objects or vehicles"
     return True, "accepted"
 
 
 def side_free(a: dict, side: str) -> bool:
-    """A side is usable only if there is space AND nobody/nothing is standing in it."""
-    return bool(a.get(f"space_{side}_of_door")) and not a.get(f"people_or_objects_{side}")
+    """A side is usable only if there is space AND nobody/nothing is standing in it AND no
+    vehicle is parked in front of it."""
+    return (bool(a.get(f"space_{side}_of_door")) and not a.get(f"people_or_objects_{side}")
+            and not a.get(f"vehicle_in_front_{side}"))
 
 
 def occupied_sides(a: dict) -> int:
-    """0 = no people/objects either side of the door (preferred frame), up to 2."""
-    return sum(bool(a.get(f"people_or_objects_{s}")) for s in ("left", "right"))
+    """0 = no people/objects/vehicles either side of the door (preferred frame), up to 2."""
+    return sum(bool(a.get(f"people_or_objects_{s}") or a.get(f"vehicle_in_front_{s}")) for s in ("left", "right"))
+
+
+def other_door_boxes(a: dict) -> list[list[int]]:
+    """The model's other_doors, keeping only well-formed [ymin, xmin, ymax, xmax] boxes."""
+    out = []
+    for b in a.get("other_doors") or []:
+        if isinstance(b, (list, tuple)) and len(b) == 4 and all(isinstance(v, (int, float)) for v in b) \
+                and b[2] > b[0] and b[3] > b[1]:
+            out.append([int(v) for v in b])
+    return out
 
 
 def qa(original: bytes, edited: bytes, reference: bytes) -> dict:

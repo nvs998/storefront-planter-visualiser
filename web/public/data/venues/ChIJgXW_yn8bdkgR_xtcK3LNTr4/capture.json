@@ -1,0 +1,195 @@
+{
+  "ok": true,
+  "source": "google_business_photo",
+  "assessment": {
+    "shows_target_business": 1.0,
+    "signage_text": "BELLI FUORI HAIR SALON + VEGAN FRIENDLY + CONTEMPORARY STORE",
+    "is_exterior_street_view": true,
+    "entrance_visible": true,
+    "entrance_box": [
+      456,
+      127,
+      747,
+      252
+    ],
+    "entrance_fully_in_frame": true,
+    "entrance_obstructed": false,
+    "existing_greenery": "none",
+    "space_left_of_door": true,
+    "space_right_of_door": true,
+    "people_or_objects_left": false,
+    "people_or_objects_right": false,
+    "vehicle_in_front_left": false,
+    "vehicle_in_front_right": false,
+    "outdoor_seating_or_furniture": false,
+    "other_doors": [
+      [
+        447,
+        0,
+        758,
+        88
+      ],
+      [
+        360,
+        910,
+        746,
+        1000
+      ]
+    ],
+    "ground_y_left": 757,
+    "ground_y_right": 767,
+    "facade_tone": "dark",
+    "image_quality": 5,
+    "bareness": 8,
+    "reason": "Clear, unobstructed view of the dark purple salon storefront with ample pavement space directly outside for outdoor planters."
+  },
+  "fov": null,
+  "crop_map": [
+    400,
+    0.8533333333333334
+  ],
+  "orig_h": 1600,
+  "door": [
+    129,
+    280,
+    257,
+    678
+  ],
+  "other_doors": [
+    [
+      0,
+      268,
+      89,
+      692
+    ],
+    [
+      931,
+      150,
+      1024,
+      676
+    ]
+  ],
+  "attribution": "Photo: Belli Fuori via Google",
+  "attempts": [
+    {
+      "source": "street_view",
+      "pano_id": "CAoSF0NJSE0wb2dLRUlDQWdJQ0VsS3VaOXdF",
+      "accepted": false,
+      "reason": "third-party panorama (\u00a9 Simon Nobes), often an interior",
+      "image": null
+    },
+    {
+      "source": "street_view",
+      "pano_id": "CAoSFkNJSE0wb2dLRUlDQWdJQ0VsTW1TRmc.",
+      "accepted": false,
+      "reason": "third-party panorama (\u00a9 Simon Nobes), often an interior",
+      "image": null
+    },
+    {
+      "source": "street_view",
+      "pano_id": "CAoSFkNJSE0wb2dLRUlDQWdJQ0VsS3VaQ3c.",
+      "accepted": false,
+      "reason": "third-party panorama (\u00a9 Simon Nobes), often an interior",
+      "image": null
+    },
+    {
+      "source": "street_view",
+      "pano_id": "CAoSFkNJSE0wb2dLRUlDQWdJQ0VsTjJXZWc.",
+      "accepted": false,
+      "reason": "third-party panorama (\u00a9 Simon Nobes), often an interior",
+      "image": null
+    },
+    {
+      "source": "street_view",
+      "accepted": false,
+      "reason": "no outdoor Street View panorama within 30 m",
+      "image": null
+    },
+    {
+      "source": "google_business_photo",
+      "accepted": false,
+      "reason": "not an exterior view of a shopfront",
+      "assessment": {
+        "shows_target_business": 0.0,
+        "signage_text": "",
+        "is_exterior_street_view": false,
+        "entrance_visible": false,
+        "entrance_box": [],
+        "entrance_fully_in_frame": false,
+        "entrance_obstructed": false,
+        "existing_greenery": "none",
+        "space_left_of_door": false,
+        "space_right_of_door": false,
+        "people_or_objects_left": false,
+        "people_or_objects_right": false,
+        "vehicle_in_front_left": false,
+        "vehicle_in_front_right": false,
+        "outdoor_seating_or_furniture": false,
+        "other_doors": [],
+        "ground_y_left": -1,
+        "ground_y_right": -1,
+        "facade_tone": "light",
+        "image_quality": 4,
+        "bareness": 0,
+        "reason": "This photo depicts the interior of the hair salon rather than an exterior street view of the shopfront."
+      },
+      "image": "attempt_photo0.jpg",
+      "authors": [
+        "Belli Fuori"
+      ]
+    },
+    {
+      "source": "google_business_photo",
+      "accepted": true,
+      "reason": "accepted",
+      "assessment": {
+        "shows_target_business": 1.0,
+        "signage_text": "BELLI FUORI HAIR SALON + VEGAN FRIENDLY + CONTEMPORARY STORE",
+        "is_exterior_street_view": true,
+        "entrance_visible": true,
+        "entrance_box": [
+          456,
+          127,
+          747,
+          252
+        ],
+        "entrance_fully_in_frame": true,
+        "entrance_obstructed": false,
+        "existing_greenery": "none",
+        "space_left_of_door": true,
+        "space_right_of_door": true,
+        "people_or_objects_left": false,
+        "people_or_objects_right": false,
+        "vehicle_in_front_left": false,
+        "vehicle_in_front_right": false,
+        "outdoor_seating_or_furniture": false,
+        "other_doors": [
+          [
+            447,
+            0,
+            758,
+            88
+          ],
+          [
+            360,
+            910,
+            746,
+            1000
+          ]
+        ],
+        "ground_y_left": 757,
+        "ground_y_right": 767,
+        "facade_tone": "dark",
+        "image_quality": 5,
+        "bareness": 8,
+        "reason": "Clear, unobstructed view of the dark purple salon storefront with ample pavement space directly outside for outdoor planters."
+      },
+      "image": "attempt_photo1.jpg",
+      "authors": [
+        "Belli Fuori"
+      ],
+      "chosen": true
+    }
+  ],
+  "saved_at": "2026-12-03T20:16:23+00:00"
+}

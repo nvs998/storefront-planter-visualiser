@@ -3,3 +3,8 @@ __pycache__/
 *.pyc
 .venv/
 *.onnx
+data_backup_1730/
+data_backup_1944/
+.DS_Store
+*.log
+data_backup_*/

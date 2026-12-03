@@ -54,8 +54,10 @@ def _box_px(box: list[int], W: int, H: int) -> tuple[int, int, int, int]:
     return int(x0 / 1000 * W), int(y0 / 1000 * H), int(x1 / 1000 * W), int(y1 / 1000 * H)
 
 
-def _square_around(img: np.ndarray, door: tuple[int, int, int, int], max_side: int = 1024):
-    """Crop owner/Business photos to a square centred on the door (same format as Street View)."""
+def _square_around(img: np.ndarray, door: tuple[int, int, int, int], max_side: int = 1024,
+                   others: list[tuple[int, int, int, int]] = ()):
+    """Crop owner/Business photos to a square centred on the door (same format as Street View).
+    `others` (other door boxes, px) are moved into the crop's coordinates the same way."""
     H, W = img.shape[:2]
     side = min(W, H)
     cx, cy = (door[0] + door[2]) / 2, (door[1] + door[3]) / 2
@@ -63,8 +65,8 @@ def _square_around(img: np.ndarray, door: tuple[int, int, int, int], max_side: i
     crop = img[y:y + side, x:x + side]
     k = min(1.0, max_side / side)
     crop = cv2.resize(crop, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else crop
-    d = tuple(int((v - o) * k) for v, o in zip(door, (x, y, x, y)))
-    return crop, d, (y, k)
+    move = lambda box: tuple(int((v - o) * k) for v, o in zip(box, (x, y, x, y)))
+    return crop, move(door), (y, k), [move(b) for b in others]
 
 
 def capture(v: places.Venue, client: httpx.Client, out: Path) -> dict:
@@ -126,6 +128,7 @@ def capture(v: places.Venue, client: httpx.Client, out: Path) -> dict:
         if ok:
             result = {"ok": True, "source": "street_view", "image": img, "assessment": a, "fov": view.fov,
                       "door": _box_px(a["entrance_box"], img.shape[1], img.shape[0]), "view": view.to_json(),
+                      "other_doors": [_box_px(b, img.shape[1], img.shape[0]) for b in judge.other_door_boxes(a)],
                       "attribution": "Street View imagery © Google"}
             if consider(rec, result):
                 break
@@ -155,18 +158,54 @@ def capture(v: places.Venue, client: httpx.Client, out: Path) -> dict:
             log(f"    business photo {i}: {reason}")
             if ok:
                 door = _box_px(a["entrance_box"], img.shape[1], img.shape[0])
-                sq, door, crop_map = _square_around(img, door)
+                others = [_box_px(b, img.shape[1], img.shape[0]) for b in judge.other_door_boxes(a)]
+                sq, door, crop_map, others = _square_around(img, door, others=others)
                 result = {"ok": True, "source": "google_business_photo", "image": sq, "assessment": a, "fov": None,
                           "crop_map": crop_map, "orig_h": img.shape[0],
-                          "door": door, "attribution": "Photo: " + ", ".join(authors) + " via Google"}
+                          "door": door, "other_doors": others,
+                          "attribution": "Photo: " + ", ".join(authors) + " via Google"}
                 if consider(rec, result):
                     break
 
     if best is None:
-        return {"ok": False, "attempts": attempts}
-    _, result, rec = best
-    rec["chosen"] = True
-    return {**result, "attempts": attempts}
+        cap = {"ok": False, "attempts": attempts}
+    else:
+        _, result, rec = best
+        rec["chosen"] = True
+        cap = {**result, "attempts": attempts}
+    save_capture(out, cap)
+    return cap
+
+
+CAPTURE_JSON, CAPTURE_IMG = "capture.json", "capture.png"
+
+
+def save_capture(out: Path, cap: dict) -> None:
+    """Persist a capture result in the venue folder so `run --render-only` can reuse it without
+    paying for Street View / Places / vision calls again. The chosen frame is saved losslessly."""
+    data = {k: v for k, v in cap.items() if k != "image"}
+    data["saved_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    if cap.get("ok"):
+        cv2.imwrite(str(out / CAPTURE_IMG), cap["image"])
+    _write_json_atomic(out / CAPTURE_JSON, data)
+
+
+def load_capture(out: Path) -> dict | None:
+    """Inverse of save_capture: the same dict capture() returned, or None if nothing was saved."""
+    p = out / CAPTURE_JSON
+    if not p.exists():
+        return None
+    cap = json.loads(p.read_text())
+    if cap.get("ok"):
+        img = cv2.imread(str(out / CAPTURE_IMG))
+        if img is None:
+            return None
+        cap["image"] = img
+        cap["door"] = tuple(cap["door"])
+        cap["other_doors"] = [tuple(b) for b in cap.get("other_doors", [])]
+        if cap.get("crop_map"):
+            cap["crop_map"] = tuple(cap["crop_map"])
+    return cap
 
 
 def load_or_discover(client: httpx.Client, fresh: bool = False) -> tuple[list[places.Venue], list[dict]]:
@@ -207,7 +246,12 @@ def render(entry: dict, cap: dict, products: dict, used: list[str], out: Path) -
     # Same rule as framing_verdict: a side needs space AND no people/objects standing in it.
     sides = [s for s in ("left", "right") if judge.side_free(a, s)]
     order = [composite.choose_product(products, a.get("facade_tone", "mid"), used)]
-    order += [p for p in products.values() if p.id != order[0].id]
+    # If the chosen product fits no side, the smallest one (FALLBACK_PRODUCT) is tried next;
+    # if even that has no placement, larger products will not fit either, so stop there.
+    fallback = products.get(config.FALLBACK_PRODUCT)
+    if fallback and fallback.id != order[0].id:
+        order.append(fallback)
+    order += [p for p in products.values() if p.id not in {o.id for o in order}]
     frontage = cap["image"]
     cv2.imwrite(str(out / "frontage.jpg"), frontage, [cv2.IMWRITE_JPEG_QUALITY, 95])
     entry["renders"] = []
@@ -218,12 +262,17 @@ def render(entry: dict, cap: dict, products: dict, used: list[str], out: Path) -
         oy, k = cap["crop_map"]
         ground = {s_: int((a[f"ground_y_{s_}"] / 1000 * cap["orig_h"] - oy) * k) for s_ in ground}
     for prod in order:
-        comp = composite.compose(frontage, cap["door"], sides, prod, cap["fov"], ground)
-        r = {"product": prod.id, "geometry": comp.geometry, "checks": comp.checks}
+        comp = composite.compose(frontage, cap["door"], sides, prod, cap["fov"], ground,
+                                 other_doors=cap.get("other_doors", []))
+        r = {"product": prod.id, "geometry": comp.geometry, "checks": comp.checks,
+             "failed_checks": [c["check"] for c in comp.checks if not c["pass"]]}
         entry["renders"].append(r)
         if not comp.ok:
             r["outcome"] = "failed geometry checks"
-            log(f"    {prod.id}: geometry checks failed")
+            log(f"    {prod.id}: geometry checks failed: {', '.join(r['failed_checks'])}")
+            if not comp.placements and prod.id == config.FALLBACK_PRODUCT:
+                r["outcome"] = "failed geometry checks (no placement even for the smallest product)"
+                break
             continue
         step1 = out / f"step1_{prod.id}.jpg"
         cv2.imwrite(str(step1), comp.image, [cv2.IMWRITE_JPEG_QUALITY, 95])
@@ -276,16 +325,34 @@ def _write_json_atomic(path: Path, data: dict) -> None:
     tmp.replace(path)
 
 
-def run(limit: int = config.SELECT_TOP_N, fresh: bool = False) -> dict:
+def run(limit: int = config.SELECT_TOP_N, fresh: bool = False, only: list[str] | None = None,
+        render_only: bool = False) -> dict:
     t0 = time.time()
     config.OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     products = composite.load_products()
     client = httpx.Client(timeout=60)
     candidates, rejected = load_or_discover(client, fresh)
+    if only:  # re-run specific venues (place ids), in the order given
+        by_id = {v.place_id: v for v in candidates}
+        missing = [pid for pid in only if pid not in by_id]
+        if missing:
+            raise SystemExit(f"--only: not in candidates.json: {', '.join(missing)}")
+        candidates = [by_id[pid] for pid in only]
+        rejected = []  # discovery rejections are not part of a targeted re-run
+        log(f"--only: restricted to {len(candidates)} venue(s)")
     funnel = {"found": len(candidates) + len(rejected), "after_filters": len(candidates)}
     log(f"  {funnel['found']} found, {len(candidates)} pass filters")
 
-    pool = candidates[: config.MAX_CANDIDATES_TO_CAPTURE]
+    if render_only:  # reuse saved captures: only venues that have one, no capture cost cap
+        has = lambda v: (config.OUTPUT_DIR / "venues" / v.place_id / CAPTURE_JSON).exists()
+        pool = [v for v in candidates if has(v)]
+        for v in candidates:
+            if only and not has(v):
+                rejected.append({"stage": "capture", "name": v.name, "address": v.address,
+                                 "reason": "no saved capture: run once without --render-only", "dir": f"venues/{v.place_id}"})
+        log(f"--render-only: {len(pool)} venue(s) with a saved capture")
+    else:
+        pool = candidates[: config.MAX_CANDIDATES_TO_CAPTURE]
     pos, n_captured, rounds = 0, 0, 0
     selected, used = [], []
 
@@ -322,14 +389,19 @@ def run(limit: int = config.SELECT_TOP_N, fresh: bool = False) -> dict:
             while len(batch) < want and pos < len(pool):
                 v = pool[pos]
                 pos += 1
-                log(f"capturing {v.name} ({v.address})")
                 out = config.OUTPUT_DIR / "venues" / v.place_id
                 out.mkdir(parents=True, exist_ok=True)
-                cap = capture(v, client, out)
+                if render_only:
+                    log(f"loading saved capture for {v.name}")
+                    cap = load_capture(out) or {"ok": False, "attempts": []}
+                else:
+                    log(f"capturing {v.name} ({v.address})")
+                    cap = capture(v, client, out)
                 entry = {"venue": v.to_json(), "capture": {k: cap.get(k) for k in ("source", "view", "attribution", "attempts", "assessment", "fov")},
                          "dir": f"venues/{v.place_id}"}
                 if cap["ok"]:
                     entry["capture"]["door_px"] = list(cap["door"])
+                    entry["capture"]["other_doors_px"] = [list(b) for b in cap.get("other_doors", [])]
                     batch.append((entry, cap))
                     n_captured += 1
                 else:
@@ -345,7 +417,7 @@ def run(limit: int = config.SELECT_TOP_N, fresh: bool = False) -> dict:
                     entry["status"] = "not needed (lower bareness score)"
                     rejected.append({"stage": "ranking", "name": entry["venue"]["name"], "address": entry["venue"]["address"],
                                      "reason": f"captured fine but ranked lower (bareness {cap['assessment'].get('bareness')}/10)",
-                                     "dir": entry["dir"]})
+                                     "capture": entry["capture"], "dir": entry["dir"]})
                     save("running")  # venue finished: ranked lower
                     continue
                 log(f"rendering {entry['venue']['name']}")
@@ -355,16 +427,21 @@ def run(limit: int = config.SELECT_TOP_N, fresh: bool = False) -> dict:
                     selected.append(entry)
                 else:
                     rejected.append({"stage": "render", "name": entry["venue"]["name"], "address": entry["venue"]["address"],
-                                     "reason": "no render passed geometry checks and QA", "renders": entry.get("renders"), "dir": entry["dir"]})
+                                     "reason": "no render passed geometry checks and QA", "capture": entry["capture"],
+                                     "renders": entry.get("renders"), "dir": entry["dir"]})
                 save("running")  # venue finished: selected or rejected at render
     except FatalAPIError as e:
         save(f"stopped: {e}")  # keep everything decided before the fatal error
         raise
 
     if len(selected) < limit:
-        why = ("cost cap MAX_CANDIDATES_TO_CAPTURE reached" if pos >= config.MAX_CANDIDATES_TO_CAPTURE
-               else "no candidates left")
+        if render_only:  # the pool is the saved captures, not the cost-capped candidate list
+            why = f"saved captures exhausted ({n_captured} usable)"
+        else:
+            why = ("cost cap MAX_CANDIDATES_TO_CAPTURE reached" if pos >= config.MAX_CANDIDATES_TO_CAPTURE
+                   else "no candidates left")
         log(f"WARNING: only {len(selected)}/{limit} venues passed QA after trying {pos} candidates ({why})")
+        funnel["stopped_short"] = why
     manifest = save("complete")
     log(f"done: {len(selected)} venues rendered in {manifest['runtime_s']}s -> {config.OUTPUT_DIR / 'manifest.json'}")
     return manifest

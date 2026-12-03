@@ -1,0 +1,179 @@
+{
+  "ok": false,
+  "attempts": [
+    {
+      "source": "street_view",
+      "pano_id": "CAoSF0NJSE0wb2dLRUlDQWdJRDQxSTZUdXdF",
+      "accepted": false,
+      "reason": "third-party panorama (\u00a9 LocalWeb), often an interior",
+      "image": null
+    },
+    {
+      "source": "street_view",
+      "pano_id": "f9OeraN4F9za-t5iYIiwCw",
+      "accepted": false,
+      "reason": "imagery from 2013-08, older than 6 years",
+      "image": null
+    },
+    {
+      "source": "street_view",
+      "pano_id": "MmCeuz1Zx-YF3bCMt80F0A",
+      "accepted": false,
+      "reason": "imagery from 2018-09, older than 6 years",
+      "image": null
+    },
+    {
+      "source": "street_view",
+      "pano_id": "CAoSF0NJSE0wb2dLRUlDQWdJRFQtUFNjMmdF",
+      "accepted": false,
+      "reason": "third-party panorama (\u00a9 Velmont Media), often an interior",
+      "image": null
+    },
+    {
+      "source": "street_view",
+      "pano_id": "CAoSFkNJSE0wb2dLRUlDQWdJRFQtUFQ1QXc.",
+      "accepted": false,
+      "reason": "third-party panorama (\u00a9 Velmont Media), often an interior",
+      "image": null
+    },
+    {
+      "source": "street_view",
+      "accepted": false,
+      "reason": "no outdoor Street View panorama within 30 m",
+      "image": null
+    },
+    {
+      "source": "google_business_photo",
+      "accepted": false,
+      "reason": "not an exterior view of a shopfront",
+      "assessment": {
+        "shows_target_business": 0.0,
+        "signage_text": "",
+        "is_exterior_street_view": false,
+        "entrance_visible": false,
+        "entrance_box": [],
+        "entrance_fully_in_frame": false,
+        "entrance_obstructed": false,
+        "existing_greenery": "none",
+        "space_left_of_door": false,
+        "space_right_of_door": false,
+        "people_or_objects_left": false,
+        "people_or_objects_right": false,
+        "vehicle_in_front_left": false,
+        "vehicle_in_front_right": false,
+        "outdoor_seating_or_furniture": false,
+        "other_doors": [],
+        "ground_y_left": -1,
+        "ground_y_right": -1,
+        "facade_tone": "mid",
+        "image_quality": 5,
+        "bareness": 0,
+        "reason": "This is an interior photograph of the salon styling station rather than an exterior street view."
+      },
+      "image": "attempt_photo0.jpg",
+      "authors": [
+        "Kacei Maroon"
+      ]
+    },
+    {
+      "source": "google_business_photo",
+      "accepted": false,
+      "reason": "not an exterior view of a shopfront",
+      "assessment": {
+        "shows_target_business": 0,
+        "signage_text": "",
+        "is_exterior_street_view": false,
+        "entrance_visible": false,
+        "entrance_box": [],
+        "entrance_fully_in_frame": false,
+        "entrance_obstructed": false,
+        "existing_greenery": "none",
+        "space_left_of_door": false,
+        "space_right_of_door": false,
+        "people_or_objects_left": false,
+        "people_or_objects_right": false,
+        "vehicle_in_front_left": false,
+        "vehicle_in_front_right": false,
+        "outdoor_seating_or_furniture": false,
+        "other_doors": [],
+        "ground_y_left": -1,
+        "ground_y_right": -1,
+        "facade_tone": "mid",
+        "image_quality": 4,
+        "bareness": 0,
+        "reason": "This is an interior photograph showing a client's hair results inside a salon, not an exterior street view of the shopfront."
+      },
+      "image": "attempt_photo1.jpg",
+      "authors": [
+        "Alex Ostick"
+      ]
+    },
+    {
+      "source": "google_business_photo",
+      "accepted": false,
+      "reason": "not an exterior view of a shopfront",
+      "assessment": {
+        "shows_target_business": 0.0,
+        "signage_text": "",
+        "is_exterior_street_view": false,
+        "entrance_visible": false,
+        "entrance_box": [],
+        "entrance_fully_in_frame": false,
+        "entrance_obstructed": false,
+        "existing_greenery": "none",
+        "space_left_of_door": false,
+        "space_right_of_door": false,
+        "people_or_objects_left": false,
+        "people_or_objects_right": false,
+        "vehicle_in_front_left": false,
+        "vehicle_in_front_right": false,
+        "outdoor_seating_or_furniture": false,
+        "other_doors": [],
+        "ground_y_left": -1,
+        "ground_y_right": -1,
+        "facade_tone": "mid",
+        "image_quality": 4,
+        "bareness": 0,
+        "reason": "This is an interior mirror selfie taken inside the salon rather than an exterior view of the shopfront."
+      },
+      "image": "attempt_photo2.jpg",
+      "authors": [
+        "Delaney Malloy"
+      ]
+    },
+    {
+      "source": "google_business_photo",
+      "accepted": false,
+      "reason": "not an exterior view of a shopfront",
+      "assessment": {
+        "shows_target_business": 0.0,
+        "signage_text": "",
+        "is_exterior_street_view": false,
+        "entrance_visible": false,
+        "entrance_box": [],
+        "entrance_fully_in_frame": false,
+        "entrance_obstructed": false,
+        "existing_greenery": "none",
+        "space_left_of_door": false,
+        "space_right_of_door": false,
+        "people_or_objects_left": false,
+        "people_or_objects_right": false,
+        "vehicle_in_front_left": false,
+        "vehicle_in_front_right": false,
+        "outdoor_seating_or_furniture": false,
+        "other_doors": [],
+        "ground_y_left": -1,
+        "ground_y_right": -1,
+        "facade_tone": "mid",
+        "image_quality": 4,
+        "bareness": 0,
+        "reason": "This is a close-up photograph showcasing a client's hairstyle rather than an exterior view of the salon entrance."
+      },
+      "image": "attempt_photo3.jpg",
+      "authors": [
+        "Hair Spring Studio"
+      ]
+    }
+  ],
+  "saved_at": "2026-12-03T20:10:06+00:00"
+}

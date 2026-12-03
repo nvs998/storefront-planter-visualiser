@@ -26,7 +26,18 @@ export type Attempt = {
   authors?: string[];
 };
 
-export type Check = { check: string; pass: boolean; value?: number; value_m?: number };
+export type DoorHit = { side: string; door_box: number[]; footprint_strip: number[] };
+export type Check = {
+  check: string;
+  pass: boolean;
+  value?: number | DoorHit[]; // a list of overlapping door boxes for "planters clear of neighbouring doors"
+  value_m?: number;
+  skipped?: boolean; // informational: e.g. a side that does not fit in frame and was dropped
+  reason?: string; // why a skipped side was dropped
+  gap_m?: number; // placement search: final planter-to-door gap
+  slide_m?: number; // placement search: how far it slid toward the door from DOOR_GAP_M
+  slid_for?: string[];
+};
 
 export type QA = {
   stage: "step1" | "step2";

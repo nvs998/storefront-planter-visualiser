@@ -32,7 +32,7 @@ The pipeline is a batch job in Python. The website is a static Next.js export th
 | Not a destination | < 2,500 reviews | Very high counts are chains or tourist venues with their own designers |
 | Has a street address | address starts with a number | Drops units inside markets, stations and malls, which have no frontage |
 
-Survivors are ordered by a weak prior (closest to ~250 reviews, meaning established but small) and captured in rounds. Each round captures the number of venues still needed plus `CAPTURE_SPARES` (3), ranks them and renders them best-first. If renders fail and the run is still short of `limit` venues that passed QA, another round captures more. It stops at the target, when candidates run out, or at `MAX_CANDIDATES_TO_CAPTURE` (30) candidates per run for cost. A shortfall is logged and the command exits non-zero.
+Survivors are ordered by a weak prior (closest to ~250 reviews, meaning established but small) and captured in rounds. Each round captures the number of venues still needed plus `CAPTURE_SPARES` (3), ranks them and renders them best-first. If renders fail and the run is still short of `limit` venues that passed QA, another round captures more. It stops at the target, when candidates run out, or at `MAX_CANDIDATES_TO_CAPTURE` (25) candidates per run for cost. A shortfall is logged and the command exits non-zero.
 
 **Vision judgement on the frontage itself.** Each captured image goes to a vision model (Gemini Flash) with the prompt in `pipeline/planters/judge.py::FRONTAGE_PROMPT`. Important design choice: **the model reports observations, and my code applies the bar.** It returns JSON (is this the named business, door bounding box, is the door fully in frame, obstructions, existing greenery none/some/lots, clear pavement left/right, facade tone, quality 1-5, bareness 0-10). `framing_verdict()` then decides. That keeps the accept bar explicit, testable and tunable without re-prompting, and stops the model from talking itself into a "yes".
 
@@ -53,7 +53,7 @@ _Run the pipeline to populate this section._
 1. **Find panoramas.** The Street View *metadata* endpoint snaps a lat/lng to the nearest outdoor panorama. I probe the venue's point plus four points 15 m north, east, south and west. That gives a few distinct camera positions along the street: often one across the road (frontal) and some along the pavement (oblique). Panos are de-duplicated by `pano_id`.
 2. **Reject bad positions before downloading anything.** Panos closer than 4 m show a slice of the door, and panos further than 35 m make the door a few pixels tall. Imagery older than 6 years may show a different business. User-contributed panoramas are dropped too: the metadata endpoint returns them even with `source=outdoor`, and they are mostly business interiors and virtual tours. They are recognised by a `copyright` other than "© <year> Google". The remaining panos are ordered by closeness to ~10 m, the across-the-street sweet spot.
 3. **Aim the camera.** `heading` is the compass bearing from the *panorama's* location to the venue: `atan2(sin Δλ·cos φ₂, cos φ₁·sin φ₂ − sin φ₁·cos φ₂·cos Δλ)`. Using the pano's actual location, not the probe point, is what makes the shop land in the centre of the frame.
-4. **Choose field of view from distance.** I want ~9 m of frontage in frame: `fov = 2·atan(4.5 / distance)`, clamped to 45-90°. Pitch is fixed at 0° (level camera). That keeps verticals vertical, and it puts the horizon exactly on the centre row, which the scale maths in §3 relies on.
+4. **Choose field of view from distance.** I want ~9 m of frontage in frame: `fov = 2·atan(4.5 / distance)`, clamped to 25-90°. (The floor was 45°, which made every panorama beyond ~11 m show far more than 9 m, so the door came out small.) Pitch is fixed at 0° (level camera). That keeps verticals vertical, and it puts the horizon exactly on the centre row, which the scale maths in §3 relies on.
 5. Image size is 640×640, the Static API's maximum. That's a real quality ceiling (see Limitations).
 
 ### When the imagery faces the wrong way or doesn't show the entrance
@@ -66,7 +66,8 @@ Up to 3 panoramas are tried in order. Each image goes through the vision judge, 
 - the door is obstructed by more than a third (a van, bus stop or scaffolding)
 - the door is shorter than 14% of the frame height (too far away to place products accurately)
 - quality is below 3/5
-- there's no clear pavement on either side of the door, or every side with space has a person or object standing in it (`people_or_objects_left/right`)
+- the venue already uses the pavement for tables, chairs or other furniture (`outdoor_seating_or_furniture`): "pavement already in use (seating/furniture)"
+- there's no clear pavement on either side of the door, or every side with space has a person, object or parked vehicle in front of it (`people_or_objects_left/right`, `vehicle_in_front_left/right`)
 
 Among accepted frames, one with nobody and nothing either side of the door is preferred. The first such frame ends the search. Otherwise the remaining panoramas are still tried, and the frame with the fewest occupied sides is used.
 
@@ -94,7 +95,7 @@ If step 2 fails any check, or the model errors, step 1 is what gets judged.
 
 ### Catalogue preparation (once per SKU)
 
-`pipeline/tools/prepare_catalog.py` turns the three reference photos into RGBA cut-outs. The rigid container is a measured **polygon** (planters are simple solids, and matting models tend to make flat uniform surfaces semi-transparent). The planting is an **ISNet matting model** restricted to a hand-drawn region, so the passer-by in the white-planter photo and the background planters are excluded. A saturation/hue gate removes a lamp post and building fragments behind the palm. This is hand-assisted on purpose: it happens once per product, not per venue. In production the client's studio cut-outs replace it.
+`pipeline/tools/prepare_catalog.py` turns the three reference photos into RGBA cut-outs. The rigid container is a measured **polygon** (planters are simple solids, and matting models tend to make flat uniform surfaces semi-transparent). A round pot's polygon has a downward elliptical arc for its base instead of a flat edge (`body_bottom_arc_px`), because a cylinder seen from slightly above has a curved bottom. The planting is an **ISNet matting model** restricted to a hand-drawn region, so the passer-by in the white-planter photo and the background planters are excluded. A saturation/hue gate removes a lamp post and building fragments behind the palm. This is hand-assisted on purpose: it happens once per product, not per venue. In production the client's studio cut-outs replace it.
 
 Each product records its real-world size via an anchor: e.g. the charcoal pot is 570 px wide in its photo and assumed 0.65 m in diameter, so 877 px/m. **These dimensions are assumptions** (the brief gives none) and live in `catalog/products.json`, ready to be replaced with spec-sheet values.
 
@@ -107,10 +108,12 @@ The door is the one object every frontage has, and its size is standardised. A U
 3. **Depth correction.** Planters stand ~0.35 m in front of the facade, i.e. closer to the camera, so they must be drawn slightly larger and lower. With the Street View FOV known, focal length `f = (W/2)/tan(fov/2)` and camera distance `d = f·H_door/door_px`. The planter scale factor is `d/(d−0.35)`. Because the camera is level, the horizon is the image's centre row, so the planter's base row is `cy + (y_threshold − cy)·d/(d−0.35)`.
 4. If there's a step or recess, the threshold isn't the pavement. The judge also reports where the pavement meets the building on each side of the door, and that is used when it's within 15% of the door height of the threshold.
 5. Planters are placed 0.25 m clear of the door frame, on the side(s) the judge marked as clear. Single planters are used as a pair either side; product groups go on one side. **Products are never mirrored**: the white planters carry a printed logo.
+6. **Placement search.** Each side starts 0.25 m from the door. If the footprint falls outside the frame or in front of a neighbouring door (see the gate below), it slides toward the target door in 0.05 m steps, down to a 0.10 m gap. A footprint cut off by the frame edge may also slide in just far enough to sit flush with that edge, below 0.10 m if needed, as long as it doesn't overlap the target entrance box. A side with no valid position is dropped. If no side works for the chosen product, the smallest product (charcoal_round) is tried before the venue fails. The final gap and slide distance are recorded in each side's check. Sliding can't help when the door reaches the bottom of the frame (no pavement visible); such frames still fail with "no side fits in frame".
 
 ### Making it believable
 
-- **Grounding:** an elliptical contact shadow plus a wider, softer ambient-occlusion shadow under each footprint, multiplied into the pavement. Step 2 refines this.
+- **Grounding:** a strong (~0.8), tight elliptical contact shadow, a thin dark contact line exactly at the base, and a wider, softer ambient-occlusion shadow under each footprint, multiplied into the pavement. Step 2 refines this.
+- **Edges:** the product matte is eroded by 1 px and blurred by ~1 px before pasting. That removes the fringe of the product photo's own background and the hard cut-out edge.
 - **Sharpness:** Street View is soft and product photography is crisp. The product is blurred to the sigma whose Laplacian variance best matches the door region of the scene.
 - **Colour:** white balance and exposure are shifted by the *difference* between the scene and the product's own reference photo, measured grey-world over each whole image, and applied partially and clamped. Matching to the local background instead would turn a white planter grey on dark paving.
 - **Product choice:** a contrast rule on the judge's facade tone (dark facade → white or corten; light → charcoal or corten; warm brick → charcoal or white), preferring products not yet used in the batch.
@@ -119,8 +122,9 @@ The door is the one object every frontage has, and its size is standardised. A U
 
 Deterministic gates (in code, before any AI):
 - the door box is implausible (size outside the ranges above), because then scale is unknowable
-- a planter footprint falls outside the frame
+- no side has a planter position inside the frame after the placement search ("no side fits in frame")
 - planters cover ≥ 10% of the door opening (we'd be blocking their entrance)
+- no side has a position clear of neighbouring street-level doors (`other_doors` from the judge) after the placement search, even with the smallest product: "planters clear of neighbouring doors"
 - planter height / door height is outside 0.25-1.4 (scale is wrong)
 - step 2 moved the scene (alignment diff above the threshold)
 

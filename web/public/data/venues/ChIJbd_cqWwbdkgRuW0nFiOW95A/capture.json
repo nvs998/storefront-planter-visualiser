@@ -1,0 +1,216 @@
+{
+  "ok": false,
+  "attempts": [
+    {
+      "source": "street_view",
+      "pano_id": "XcPewFBnKWCTYXjcGfyJdw",
+      "accepted": false,
+      "reason": "imagery from 2011-08, older than 6 years",
+      "image": null
+    },
+    {
+      "source": "street_view",
+      "pano_id": "CAoSFkNJSE0wb2dLRUlDQWdJRDRsSm1fVUE.",
+      "accepted": false,
+      "reason": "third-party panorama (\u00a9 LocalWeb), often an interior",
+      "image": null
+    },
+    {
+      "source": "street_view",
+      "view": {
+        "pano_id": "9rZuIIUKp5Cl5tNhpVkQ4A",
+        "pano_lat": 51.54130782661409,
+        "pano_lng": -0.1171162210356504,
+        "date": "2026-10",
+        "distance_m": 19.5,
+        "heading": 102.8,
+        "fov": 26.0,
+        "pitch": 0.0
+      },
+      "accepted": false,
+      "reason": "pavement already in use (seating/furniture)",
+      "assessment": {
+        "shows_target_business": 1.0,
+        "signage_text": "CROWN & CONTOUR HAIR \u2022 BEAUTY \u2022 AESTHETICS",
+        "is_exterior_street_view": true,
+        "entrance_visible": true,
+        "entrance_box": [
+          410,
+          670,
+          776,
+          806
+        ],
+        "entrance_fully_in_frame": true,
+        "entrance_obstructed": false,
+        "existing_greenery": "none",
+        "space_left_of_door": true,
+        "space_right_of_door": true,
+        "people_or_objects_left": false,
+        "people_or_objects_right": false,
+        "vehicle_in_front_left": false,
+        "vehicle_in_front_right": false,
+        "outdoor_seating_or_furniture": true,
+        "other_doors": [
+          [
+            364,
+            43,
+            793,
+            219
+          ]
+        ],
+        "ground_y_left": 782,
+        "ground_y_right": 774,
+        "facade_tone": "dark",
+        "image_quality": 4,
+        "bareness": 8,
+        "reason": "The sleek black frontage of Crown & Contour is clear and unobstructed, offering ample pavement space for decorative entrance planters."
+      },
+      "image": "attempt_sv0.jpg"
+    },
+    {
+      "source": "google_business_photo",
+      "accepted": false,
+      "reason": "not an exterior view of a shopfront",
+      "assessment": {
+        "shows_target_business": 0.0,
+        "signage_text": "",
+        "is_exterior_street_view": false,
+        "entrance_visible": false,
+        "entrance_box": [],
+        "entrance_fully_in_frame": false,
+        "entrance_obstructed": false,
+        "existing_greenery": "none",
+        "space_left_of_door": false,
+        "space_right_of_door": false,
+        "people_or_objects_left": false,
+        "people_or_objects_right": false,
+        "vehicle_in_front_left": false,
+        "vehicle_in_front_right": false,
+        "outdoor_seating_or_furniture": false,
+        "other_doors": [],
+        "ground_y_left": -1,
+        "ground_y_right": -1,
+        "facade_tone": "dark",
+        "image_quality": 4,
+        "bareness": 0,
+        "reason": "This is an interior photograph of the salon showing salon chairs and framed art, not an exterior street view."
+      },
+      "image": "attempt_photo0.jpg",
+      "authors": [
+        "F Islington"
+      ]
+    },
+    {
+      "source": "google_business_photo",
+      "accepted": false,
+      "reason": "probably not the target business (confidence 0, signage 'FLOK HAIR SALON & ART GALLERY ORGANIC/NATURAL HAIR COLOURS')",
+      "assessment": {
+        "shows_target_business": 0,
+        "signage_text": "FLOK HAIR SALON & ART GALLERY ORGANIC/NATURAL HAIR COLOURS",
+        "is_exterior_street_view": true,
+        "entrance_visible": true,
+        "entrance_box": [
+          308,
+          551,
+          868,
+          718
+        ],
+        "entrance_fully_in_frame": true,
+        "entrance_obstructed": false,
+        "existing_greenery": "some",
+        "space_left_of_door": false,
+        "space_right_of_door": false,
+        "people_or_objects_left": true,
+        "people_or_objects_right": true,
+        "vehicle_in_front_left": false,
+        "vehicle_in_front_right": false,
+        "outdoor_seating_or_furniture": true,
+        "other_doors": [
+          [
+            331,
+            915,
+            843,
+            1000
+          ]
+        ],
+        "ground_y_left": 875,
+        "ground_y_right": 868,
+        "facade_tone": "light",
+        "image_quality": 4,
+        "bareness": 3,
+        "reason": "The signage clearly displays a different business name ('FLOK HAIR SALON & ART GALLERY') rather than Crown & Contour."
+      },
+      "image": "attempt_photo1.jpg",
+      "authors": [
+        "F Islington"
+      ]
+    },
+    {
+      "source": "google_business_photo",
+      "accepted": false,
+      "reason": "not an exterior view of a shopfront",
+      "assessment": {
+        "shows_target_business": 0.0,
+        "signage_text": "",
+        "is_exterior_street_view": false,
+        "entrance_visible": false,
+        "entrance_box": [],
+        "entrance_fully_in_frame": false,
+        "entrance_obstructed": false,
+        "existing_greenery": "none",
+        "space_left_of_door": false,
+        "space_right_of_door": false,
+        "people_or_objects_left": false,
+        "people_or_objects_right": false,
+        "vehicle_in_front_left": false,
+        "vehicle_in_front_right": false,
+        "outdoor_seating_or_furniture": false,
+        "other_doors": [],
+        "ground_y_left": -1,
+        "ground_y_right": -1,
+        "facade_tone": "mid",
+        "image_quality": 4,
+        "bareness": 0,
+        "reason": "The image is a macro close-up of an Edison light bulb fixture with a blurred background, showing no shopfront or entrance."
+      },
+      "image": "attempt_photo2.jpg",
+      "authors": [
+        "F Islington"
+      ]
+    },
+    {
+      "source": "google_business_photo",
+      "accepted": false,
+      "reason": "not an exterior view of a shopfront",
+      "assessment": {
+        "shows_target_business": 0,
+        "signage_text": "",
+        "is_exterior_street_view": false,
+        "entrance_visible": false,
+        "entrance_box": [],
+        "entrance_fully_in_frame": false,
+        "entrance_obstructed": false,
+        "existing_greenery": "none",
+        "space_left_of_door": false,
+        "space_right_of_door": false,
+        "people_or_objects_left": false,
+        "people_or_objects_right": false,
+        "vehicle_in_front_left": false,
+        "vehicle_in_front_right": false,
+        "outdoor_seating_or_furniture": false,
+        "other_doors": [],
+        "ground_y_left": -1,
+        "ground_y_right": -1,
+        "facade_tone": "mid",
+        "image_quality": 3,
+        "bareness": 0,
+        "reason": "This is an interior photograph showing hair coloring results inside a salon, not an exterior street view."
+      },
+      "image": "attempt_photo3.jpg",
+      "authors": [
+        "F Islington"
+      ]
+    }
+  ],
+  "saved_at": "2026-12-03T19:50:11+00:00"
+}
