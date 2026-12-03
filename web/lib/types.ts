@@ -32,7 +32,8 @@ export type QA = {
   stage: "step1" | "step2";
   image: string;
   send: boolean;
-  result: {
+  error?: string; // set instead of `result` when the QA call itself failed
+  result?: {
     realism?: number;
     planters_grounded?: boolean;
     scale_plausible?: boolean;

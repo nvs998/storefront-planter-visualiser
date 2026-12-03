@@ -108,8 +108,10 @@ export default function VenueCard({ s, index }: { s: Selected; index: number }) 
             )}
             {render.qa?.map((q) => (
               <li key={q.stage} className={q.send ? "pass" : "fail"}>
-                {q.send ? "✓" : "✗"} QA judge on {q.stage}: realism {q.result.realism}/5, {q.result.verdict}
-                {q.result.reason ? `: ${q.result.reason}` : ""}
+                {q.send ? "✓" : "✗"} QA judge on {q.stage}:{" "}
+                {q.result
+                  ? `realism ${q.result.realism}/5, ${q.result.verdict}${q.result.reason ? `: ${q.result.reason}` : ""}`
+                  : `failed (${q.error ?? "unknown error"})`}
               </li>
             ))}
           </ul>

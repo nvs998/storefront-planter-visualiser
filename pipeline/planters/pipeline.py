@@ -19,11 +19,34 @@ def log(msg: str) -> None:
 
 
 def _decode(b: bytes) -> np.ndarray:
-    return cv2.imdecode(np.frombuffer(b, np.uint8), cv2.IMREAD_COLOR)
+    img = cv2.imdecode(np.frombuffer(b, np.uint8), cv2.IMREAD_COLOR)
+    if img is None:  # imdecode returns None instead of raising on corrupt or non-image bytes
+        raise ValueError(f"could not decode image ({len(b)} bytes, starts {b[:16]!r})")
+    return img
 
 
 def _jpg(img: np.ndarray, q: int = 92) -> bytes:
     return cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, q])[1].tobytes()
+
+
+class FatalAPIError(RuntimeError):
+    """An API error no retry or next venue can fix (config.FATAL_HTTP_STATUSES): stops the run."""
+
+
+def _status_of(e: Exception) -> int | None:
+    if isinstance(e, httpx.HTTPStatusError):
+        return e.response.status_code
+    return getattr(e, "status_code", None)  # gemini.GeminiError
+
+
+def _raise_if_fatal(e: Exception) -> None:
+    if _status_of(e) in config.FATAL_HTTP_STATUSES:
+        raise FatalAPIError(f"stopping the run: {' '.join(str(e).split())[:600]}") from e
+
+
+def _error_reason(e: Exception) -> str:
+    """Short, single-line reason for an attempt that failed with an exception."""
+    return f"error: {type(e).__name__}: {' '.join(str(e).split())}"[:300]
 
 
 def _box_px(box: list[int], W: int, H: int) -> tuple[int, int, int, int]:
@@ -45,65 +68,156 @@ def _square_around(img: np.ndarray, door: tuple[int, int, int, int], max_side: i
 
 
 def capture(v: places.Venue, client: httpx.Client, out: Path) -> dict:
-    """Try Street View panoramas, then Google Business photos. Every attempt is logged."""
+    """Try Street View panoramas, then Google Business photos. Every attempt is logged.
+
+    Among accepted frames, one with no people/objects either side of the door wins: the first
+    such frame stops the search. If every accepted frame has someone/something beside the door,
+    the remaining frames of that source are still tried and the least occupied one is used.
+    Business photos are only tried when no Street View frame was accepted."""
     attempts: list[dict] = []
-    views, sv_rejects = streetview.candidate_views(v.lat, v.lng, client)
+    best: tuple[int, dict, dict] | None = None  # (occupied sides, capture result, attempt record)
+
+    def consider(rec: dict, result: dict) -> bool:
+        """Remember an accepted frame; True means it is clean and we can stop looking."""
+        nonlocal best
+        occ = judge.occupied_sides(rec["assessment"])
+        if best is None or occ < best[0]:
+            best = (occ, result, rec)
+        if occ:
+            log(f"      people/objects beside the door ({occ} side(s)): looking for a cleaner frame")
+        return occ == 0
+
+    try:
+        views, sv_rejects = streetview.candidate_views(v.lat, v.lng, client)
+    except Exception as e:  # metadata API down / quota: skip Street View, still try Business photos
+        _raise_if_fatal(e)
+        views, sv_rejects = [], []
+        attempts.append({"source": "street_view", "accepted": False, "reason": _error_reason(e), "image": None})
+        log(f"    street view lookup failed: {_error_reason(e)}")
     for r in sv_rejects:
         attempts.append({"source": "street_view", "pano_id": r["pano_id"], "accepted": False, "reason": r["reason"], "image": None})
     if not views:
         attempts.append({"source": "street_view", "accepted": False, "reason": "no outdoor Street View panorama within 30 m", "image": None})
 
     for i, view in enumerate(views):
-        raw = streetview.fetch(view, client)
-        a = judge.assess_frontage(raw, "image/jpeg", v.name, v.primary_type, v.address)
-        ok, reason = judge.framing_verdict(a, config.SV_SIZE)
-        name = f"attempt_sv{i}.jpg"
-        (out / name).write_bytes(raw)
-        attempts.append({"source": "street_view", "view": view.to_json(), "accepted": ok, "reason": reason,
-                         "assessment": a, "image": name})
+        name, saved = f"attempt_sv{i}.jpg", False
+        # One failing frame (download, Gemini error, unparseable answer, corrupt image) is recorded
+        # as a failed attempt and the next frame is tried; it no longer stops the batch.
+        try:
+            # Same order for both sources: download -> decode -> save -> judge. Decoding first means
+            # corrupt bytes fail here, before a Gemini call is spent on them.
+            raw = streetview.fetch(view, client)
+            img = _decode(raw)
+            (out / name).write_bytes(raw)  # saved before judging, so the image survives a judge failure
+            saved = True
+            a = judge.assess_frontage(raw, "image/jpeg", v.name, v.primary_type, v.address)
+            ok, reason = judge.framing_verdict(a, img.shape[0])
+        except Exception as e:
+            _raise_if_fatal(e)
+            reason = _error_reason(e)
+            attempts.append({"source": "street_view", "view": view.to_json(), "accepted": False, "reason": reason,
+                             "image": name if saved else None})
+            log(f"    street view {i}: {reason}")
+            continue
+        rec = {"source": "street_view", "view": view.to_json(), "accepted": ok, "reason": reason,
+               "assessment": a, "image": name}
+        attempts.append(rec)
         log(f"    street view {i}: d={view.distance_m}m heading={view.heading} fov={view.fov} -> {reason}")
         if ok:
-            img = _decode(raw)
-            return {"ok": True, "source": "street_view", "image": img, "assessment": a, "fov": view.fov,
-                    "door": _box_px(a["entrance_box"], img.shape[1], img.shape[0]), "view": view.to_json(),
-                    "attribution": "Street View imagery © Google", "attempts": attempts}
+            result = {"ok": True, "source": "street_view", "image": img, "assessment": a, "fov": view.fov,
+                      "door": _box_px(a["entrance_box"], img.shape[1], img.shape[0]), "view": view.to_json(),
+                      "attribution": "Street View imagery © Google"}
+            if consider(rec, result):
+                break
 
-    for i, photo in enumerate(v.photos[: config.PLACES_PHOTO_MAX_ATTEMPTS]):
-        raw = places.photo_bytes(photo["name"], client)
-        a = judge.assess_frontage(raw, "image/jpeg", v.name, v.primary_type, v.address)
-        img = _decode(raw)
-        ok, reason = judge.framing_verdict(a, img.shape[0])
-        name = f"attempt_photo{i}.jpg"
-        cv2.imwrite(str(out / name), cv2.resize(img, None, fx=min(1, 640 / max(img.shape[:2])), fy=min(1, 640 / max(img.shape[:2]))))
-        authors = [x.get("displayName", "") for x in photo.get("authorAttributions", [])]
-        attempts.append({"source": "google_business_photo", "accepted": ok, "reason": reason, "assessment": a,
-                         "image": name, "authors": authors})
-        log(f"    business photo {i}: {reason}")
-        if ok:
-            door = _box_px(a["entrance_box"], img.shape[1], img.shape[0])
-            sq, door, crop_map = _square_around(img, door)
-            return {"ok": True, "source": "google_business_photo", "image": sq, "assessment": a, "fov": None,
-                    "crop_map": crop_map, "orig_h": img.shape[0],
-                    "door": door, "attribution": "Photo: " + ", ".join(authors) + " via Google", "attempts": attempts}
-    return {"ok": False, "attempts": attempts}
+    if best is None:
+        for i, photo in enumerate(v.photos[: config.PLACES_PHOTO_MAX_ATTEMPTS]):
+            name, saved = f"attempt_photo{i}.jpg", False
+            authors = [x.get("displayName", "") for x in photo.get("authorAttributions", [])]
+            try:
+                raw = places.photo_bytes(photo["name"], client)
+                img = _decode(raw)
+                k = min(1, 640 / max(img.shape[:2]))
+                cv2.imwrite(str(out / name), cv2.resize(img, None, fx=k, fy=k))  # saved before judging
+                saved = True
+                a = judge.assess_frontage(raw, "image/jpeg", v.name, v.primary_type, v.address)
+                ok, reason = judge.framing_verdict(a, img.shape[0])
+            except Exception as e:
+                _raise_if_fatal(e)
+                reason = _error_reason(e)
+                attempts.append({"source": "google_business_photo", "accepted": False, "reason": reason,
+                                 "image": name if saved else None, "authors": authors})
+                log(f"    business photo {i}: {reason}")
+                continue
+            rec = {"source": "google_business_photo", "accepted": ok, "reason": reason, "assessment": a,
+                   "image": name, "authors": authors}
+            attempts.append(rec)
+            log(f"    business photo {i}: {reason}")
+            if ok:
+                door = _box_px(a["entrance_box"], img.shape[1], img.shape[0])
+                sq, door, crop_map = _square_around(img, door)
+                result = {"ok": True, "source": "google_business_photo", "image": sq, "assessment": a, "fov": None,
+                          "crop_map": crop_map, "orig_h": img.shape[0],
+                          "door": door, "attribution": "Photo: " + ", ".join(authors) + " via Google"}
+                if consider(rec, result):
+                    break
+
+    if best is None:
+        return {"ok": False, "attempts": attempts}
+    _, result, rec = best
+    rec["chosen"] = True
+    return {**result, "attempts": attempts}
+
+
+def load_or_discover(client: httpx.Client, fresh: bool = False) -> tuple[list[places.Venue], list[dict]]:
+    """Reuse candidates.json / rejected.json from an earlier discovery unless fresh=True."""
+    if not fresh:
+        loaded = places.load_discovery(config.OUTPUT_DIR)
+        if loaded:
+            log(f"loaded {len(loaded[0])} candidates from {config.OUTPUT_DIR / 'candidates.json'} (--fresh to re-query)")
+            return loaded
+    log("discovering candidates")
+    keep, rejected = places.discover(client)
+    places.save_discovery(keep, rejected, config.OUTPUT_DIR)
+    return keep, rejected
+
+
+def capture_only(limit: int, fresh: bool = False) -> list[dict]:
+    """Discovery (or reload) then capture only, for the first `limit` candidates. Writes captures.json."""
+    config.OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    client = httpx.Client(timeout=60)
+    candidates, _ = load_or_discover(client, fresh)
+    results = []
+    for v in candidates[:limit]:
+        log(f"capturing {v.name} ({v.address})")
+        out = config.OUTPUT_DIR / "venues" / v.place_id
+        out.mkdir(parents=True, exist_ok=True)
+        cap = capture(v, client, out)
+        results.append({"venue": v.to_json(), "dir": f"venues/{v.place_id}", "accepted": cap["ok"],
+                        "source": cap.get("source"), "attempts": cap["attempts"]})
+    (config.OUTPUT_DIR / "captures.json").write_text(json.dumps(results, indent=2, default=str))
+    log(f"done: {sum(r['accepted'] for r in results)}/{len(results)} venues have a usable frontage "
+        f"-> {config.OUTPUT_DIR / 'captures.json'}")
+    return results
 
 
 def render(entry: dict, cap: dict, products: dict, used: list[str], out: Path) -> bool:
     """Composite one venue. Tries each suitable product until one passes all gates."""
     a = cap["assessment"]
-    sides = [s for s, k in (("left", "space_left_of_door"), ("right", "space_right_of_door")) if a.get(k)]
+    # Same rule as framing_verdict: a side needs space AND no people/objects standing in it.
+    sides = [s for s in ("left", "right") if judge.side_free(a, s)]
     order = [composite.choose_product(products, a.get("facade_tone", "mid"), used)]
     order += [p for p in products.values() if p.id != order[0].id]
     frontage = cap["image"]
     cv2.imwrite(str(out / "frontage.jpg"), frontage, [cv2.IMWRITE_JPEG_QUALITY, 95])
     entry["renders"] = []
+    H = frontage.shape[0]
+    ground = {side: int(a[f"ground_y_{side}"] / 1000 * H) for side in ("left", "right")
+                if isinstance(a.get(f"ground_y_{side}"), (int, float)) and a[f"ground_y_{side}"] > 0}
+    if cap.get("crop_map"):  # business photo was cropped to a square: map rows
+        oy, k = cap["crop_map"]
+        ground = {s_: int((a[f"ground_y_{s_}"] / 1000 * cap["orig_h"] - oy) * k) for s_ in ground}
     for prod in order:
-        H = frontage.shape[0]
-        ground = {side: int(a[f"ground_y_{side}"] / 1000 * H) for side in ("left", "right")
-                  if isinstance(a.get(f"ground_y_{side}"), (int, float)) and a[f"ground_y_{side}"] > 0}
-        if cap.get("crop_map"):  # business photo was cropped to a square: map rows
-            oy, k = cap["crop_map"]
-            ground = {s_: int((a[f"ground_y_{s_}"] / 1000 * cap["orig_h"] - oy) * k) for s_ in ground}
         comp = composite.compose(frontage, cap["door"], sides, prod, cap["fov"], ground)
         r = {"product": prod.id, "geometry": comp.geometry, "checks": comp.checks}
         entry["renders"].append(r)
@@ -121,6 +235,7 @@ def render(entry: dict, cap: dict, products: dict, used: list[str], out: Path) -
             try:
                 h_img, rep = harmonise.harmonise(comp, ref_png)
             except Exception as e:  # model unavailable / quota: step 1 is still a valid output
+                _raise_if_fatal(e)
                 h_img, rep = None, {"accepted": False, "reason": f"image model error: {e}"[:300]}
             r["harmonise"] = rep
             log(f"    harmonise: {rep.get('reason', 'accepted')}")
@@ -131,7 +246,14 @@ def render(entry: dict, cap: dict, products: dict, used: list[str], out: Path) -
         candidates.append(("step1", comp.image, step1.name))
 
         for stage, img, fname in candidates:
-            q = judge.qa(_jpg(frontage), _jpg(img), ref_png)
+            try:
+                q = judge.qa(_jpg(frontage), _jpg(img), ref_png)
+            except Exception as e:  # QA error / unparseable answer: this version is not sendable, try the next
+                _raise_if_fatal(e)
+                reason = _error_reason(e)
+                r.setdefault("qa", []).append({"stage": stage, "image": fname, "error": reason, "send": False})
+                log(f"    QA {stage}: {reason} -> reject")
+                continue
             send = (q.get("verdict") == "send" and q.get("realism", 0) >= config.MIN_REALISM_SCORE
                     and q.get("planters_grounded") and q.get("scale_plausible") and not q.get("blocks_entrance")
                     and q.get("product_matches_reference", True) and not q.get("building_altered"))
@@ -147,64 +269,102 @@ def render(entry: dict, cap: dict, products: dict, used: list[str], out: Path) -
     return False
 
 
-def run(limit: int = config.SELECT_TOP_N) -> dict:
+def _write_json_atomic(path: Path, data: dict) -> None:
+    """Write to a temp file, then rename: a reader (the site) never sees a half-written file."""
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2, default=str))
+    tmp.replace(path)
+
+
+def run(limit: int = config.SELECT_TOP_N, fresh: bool = False) -> dict:
     t0 = time.time()
     config.OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     products = composite.load_products()
     client = httpx.Client(timeout=60)
-    log("discovering candidates")
-    candidates, rejected = places.discover(client)
+    candidates, rejected = load_or_discover(client, fresh)
     funnel = {"found": len(candidates) + len(rejected), "after_filters": len(candidates)}
     log(f"  {funnel['found']} found, {len(candidates)} pass filters")
 
-    captured = []
-    for v in candidates[: config.MAX_CANDIDATES_TO_CAPTURE]:
-        log(f"capturing {v.name} ({v.address})")
-        out = config.OUTPUT_DIR / "venues" / v.place_id
-        out.mkdir(parents=True, exist_ok=True)
-        cap = capture(v, client, out)
-        entry = {"venue": v.to_json(), "capture": {k: cap.get(k) for k in ("source", "view", "attribution", "attempts", "assessment", "fov")},
-                 "dir": f"venues/{v.place_id}"}
-        if cap["ok"]:
-            entry["capture"]["door_px"] = list(cap["door"])
-            captured.append((entry, cap))
-        else:
-            rejected.append({"stage": "capture", "name": v.name, "address": v.address,
-                             "reason": "no usable frontage image after Street View and Business-photo fallback",
-                             "attempts": entry["capture"]["attempts"], "dir": entry["dir"]})
-        if len(captured) >= limit + 3:
-            break
-    funnel["captured"] = len(captured)
-
-    # rank by how much planters would improve the frontage, then image quality
-    captured.sort(key=lambda ec: (ec[1]["assessment"].get("bareness", 0), ec[1]["assessment"].get("image_quality", 0)), reverse=True)
+    pool = candidates[: config.MAX_CANDIDATES_TO_CAPTURE]
+    pos, n_captured, rounds = 0, 0, 0
     selected, used = [], []
-    for entry, cap in captured:
-        if len(selected) >= limit:
-            entry["status"] = "not needed (lower bareness score)"
-            rejected.append({"stage": "ranking", "name": entry["venue"]["name"], "address": entry["venue"]["address"],
-                             "reason": f"captured fine but ranked lower (bareness {cap['assessment'].get('bareness')}/10)",
-                             "dir": entry["dir"]})
-            continue
-        log(f"rendering {entry['venue']['name']}")
-        out = config.OUTPUT_DIR / entry["dir"]
-        if render(entry, cap, products, used, out):
-            entry["status"] = "selected"
-            selected.append(entry)
-        else:
-            rejected.append({"stage": "render", "name": entry["venue"]["name"], "address": entry["venue"]["address"],
-                             "reason": "no render passed geometry checks and QA", "renders": entry.get("renders"), "dir": entry["dir"]})
-    funnel["rendered"] = len(selected)
 
-    manifest = {
-        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "runtime_s": round(time.time() - t0),
-        "models": {"vision": config.GEMINI_VISION_MODEL, "image": config.GEMINI_IMAGE_MODEL if config.HARMONISE else None},
-        "search": {"areas": config.SEARCH_AREAS, "queries": config.SEARCH_QUERIES},
-        "funnel": funnel,
-        "selected": selected,
-        "rejected": rejected,
-    }
-    (config.OUTPUT_DIR / "manifest.json").write_text(json.dumps(manifest, indent=2, default=str))
+    def save(status: str) -> dict:
+        """Rewrite manifest.json with everything decided so far. Called after every venue
+        finishes (selected or rejected at any stage), so progress survives a crash and the
+        site can be refreshed mid-run. status: running | complete | stopped: <reason>."""
+        funnel.update(captured=n_captured, rendered=len(selected), target=limit,
+                      candidates_tried=pos, rounds=rounds)
+        manifest = {
+            "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "status": status,
+            "runtime_s": round(time.time() - t0),
+            "models": {"vision": config.GEMINI_VISION_MODEL, "image": config.GEMINI_IMAGE_MODEL if config.HARMONISE else None},
+            "search": {"areas": config.SEARCH_AREAS, "queries": config.SEARCH_QUERIES},
+            "funnel": funnel,
+            "selected": selected,
+            "rejected": rejected,
+        }
+        _write_json_atomic(config.OUTPUT_DIR / "manifest.json", manifest)
+        return manifest
+
+    save("running")  # discovery results are on disk before any paid capture/render call
+
+    # Rounds: capture (still needed + CAPTURE_SPARES) venues, rank them, render best-first until
+    # `limit` have passed QA. If renders fail and we are short, capture more and go again, until
+    # the target is met, candidates run out, or MAX_CANDIDATES_TO_CAPTURE (cost cap) is reached.
+    try:
+        while len(selected) < limit and pos < len(pool):
+            rounds += 1
+            want = limit - len(selected) + config.CAPTURE_SPARES
+            log(f"round {rounds}: need {limit - len(selected)} more, capturing up to {want} venues")
+            batch = []
+            while len(batch) < want and pos < len(pool):
+                v = pool[pos]
+                pos += 1
+                log(f"capturing {v.name} ({v.address})")
+                out = config.OUTPUT_DIR / "venues" / v.place_id
+                out.mkdir(parents=True, exist_ok=True)
+                cap = capture(v, client, out)
+                entry = {"venue": v.to_json(), "capture": {k: cap.get(k) for k in ("source", "view", "attribution", "attempts", "assessment", "fov")},
+                         "dir": f"venues/{v.place_id}"}
+                if cap["ok"]:
+                    entry["capture"]["door_px"] = list(cap["door"])
+                    batch.append((entry, cap))
+                    n_captured += 1
+                else:
+                    rejected.append({"stage": "capture", "name": v.name, "address": v.address,
+                                     "reason": "no usable frontage image after Street View and Business-photo fallback",
+                                     "attempts": entry["capture"]["attempts"], "dir": entry["dir"]})
+                    save("running")  # venue finished: rejected at capture
+
+            # rank by how much planters would improve the frontage, then image quality
+            batch.sort(key=lambda ec: (ec[1]["assessment"].get("bareness", 0), ec[1]["assessment"].get("image_quality", 0)), reverse=True)
+            for entry, cap in batch:
+                if len(selected) >= limit:
+                    entry["status"] = "not needed (lower bareness score)"
+                    rejected.append({"stage": "ranking", "name": entry["venue"]["name"], "address": entry["venue"]["address"],
+                                     "reason": f"captured fine but ranked lower (bareness {cap['assessment'].get('bareness')}/10)",
+                                     "dir": entry["dir"]})
+                    save("running")  # venue finished: ranked lower
+                    continue
+                log(f"rendering {entry['venue']['name']}")
+                out = config.OUTPUT_DIR / entry["dir"]
+                if render(entry, cap, products, used, out):
+                    entry["status"] = "selected"
+                    selected.append(entry)
+                else:
+                    rejected.append({"stage": "render", "name": entry["venue"]["name"], "address": entry["venue"]["address"],
+                                     "reason": "no render passed geometry checks and QA", "renders": entry.get("renders"), "dir": entry["dir"]})
+                save("running")  # venue finished: selected or rejected at render
+    except FatalAPIError as e:
+        save(f"stopped: {e}")  # keep everything decided before the fatal error
+        raise
+
+    if len(selected) < limit:
+        why = ("cost cap MAX_CANDIDATES_TO_CAPTURE reached" if pos >= config.MAX_CANDIDATES_TO_CAPTURE
+               else "no candidates left")
+        log(f"WARNING: only {len(selected)}/{limit} venues passed QA after trying {pos} candidates ({why})")
+    manifest = save("complete")
     log(f"done: {len(selected)} venues rendered in {manifest['runtime_s']}s -> {config.OUTPUT_DIR / 'manifest.json'}")
     return manifest

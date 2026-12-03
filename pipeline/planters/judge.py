@@ -18,6 +18,8 @@ Look at the photo and answer ONLY with JSON matching this schema:
   "existing_greenery": "none" | "some" | "lots", // planters, trees in pots, hanging baskets, flower boxes at THIS frontage
   "space_left_of_door": boolean,          // clear pavement directly left of the door wide enough for a ~0.6 m planter (no bins, bikes, A-boards, steps, tables)
   "space_right_of_door": boolean,
+  "people_or_objects_left": boolean,      // a person (standing, sitting, passing), bike, bin, A-board, table or other object is where a planter would stand just left of the door
+  "people_or_objects_right": boolean,     // same, just right of the door
   "ground_y_left": integer,               // 0-1000: image row where the pavement meets the building just left of the door (-1 if not visible)
   "ground_y_right": integer,              // same, just right of the door. Differs from the door threshold if there is a step or recess.
   "facade_tone": "dark" | "light" | "warm" | "mid", // dominant colour of the shopfront around the door: dark (black/navy/dark green), light (white/cream/pastel), warm (brick, timber, terracotta), mid (grey, other)
@@ -76,7 +78,19 @@ def framing_verdict(a: dict, img_h: int) -> tuple[bool, str]:
         return False, "frontage already dressed with greenery: not a prospect"
     if not (a.get("space_left_of_door") or a.get("space_right_of_door")):
         return False, "no clear pavement beside the door for a planter"
+    if not (side_free(a, "left") or side_free(a, "right")):
+        return False, "pavement beside the door occupied by people or objects"
     return True, "accepted"
+
+
+def side_free(a: dict, side: str) -> bool:
+    """A side is usable only if there is space AND nobody/nothing is standing in it."""
+    return bool(a.get(f"space_{side}_of_door")) and not a.get(f"people_or_objects_{side}")
+
+
+def occupied_sides(a: dict) -> int:
+    """0 = no people/objects either side of the door (preferred frame), up to 2."""
+    return sum(bool(a.get(f"people_or_objects_{s}")) for s in ("left", "right"))
 
 
 def qa(original: bytes, edited: bytes, reference: bytes) -> dict:
