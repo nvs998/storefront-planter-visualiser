@@ -1,0 +1,366 @@
+{
+  "_note": "Product catalogue. Pixel coordinates refer to the client's reference photos in catalog/source/. Real-world dimensions are ASSUMPTIONS (the brief gives none) and should be replaced with the client's spec sheet values. 'anchor' is the measurement used to convert the cut-out to metres: a known real width of the container body, measured in pixels in the source photo.",
+  "products": [
+    {
+      "id": "charcoal_round",
+      "name": "Charcoal round planter, mixed shade planting",
+      "source": "source/ref_charcoal_round.png",
+      "crop": [
+        45,
+        300,
+        950,
+        1398
+      ],
+      "layout": "single",
+      "body_polygons": [
+        [
+          [
+            240,
+            1045
+          ],
+          [
+            810,
+            1045
+          ],
+          [
+            810,
+            1398
+          ],
+          [
+            240,
+            1398
+          ]
+        ]
+      ],
+      "foliage_regions": [
+        [
+          [
+            45,
+            300
+          ],
+          [
+            950,
+            300
+          ],
+          [
+            950,
+            1150
+          ],
+          [
+            45,
+            1150
+          ]
+        ]
+      ],
+      "body_bottom_arc_px": 24,
+      "foliage_alpha": {
+        "low": 0.12,
+        "high": 0.55
+      },
+      "anchor": {
+        "px": 570,
+        "m": 0.65,
+        "what": "pot diameter"
+      },
+      "base_y_px": 1398,
+      "footprint_px": [
+        240,
+        810
+      ],
+      "suits_facade": [
+        "light",
+        "warm",
+        "mid"
+      ]
+    },
+    {
+      "id": "corten_pair",
+      "name": "Corten steel column with palm + corten cube with seasonal planting",
+      "source": "source/ref_corten.png",
+      "crop": [
+        300,
+        330,
+        870,
+        1345
+      ],
+      "layout": "group",
+      "body_polygons": [
+        [
+          [
+            424,
+            927
+          ],
+          [
+            675,
+            921
+          ],
+          [
+            675,
+            1112
+          ],
+          [
+            595,
+            1122
+          ],
+          [
+            595,
+            1300
+          ],
+          [
+            424,
+            1264
+          ]
+        ],
+        [
+          [
+            595,
+            1122
+          ],
+          [
+            783,
+            1128
+          ],
+          [
+            853,
+            1108
+          ],
+          [
+            853,
+            1290
+          ],
+          [
+            783,
+            1337
+          ],
+          [
+            595,
+            1302
+          ]
+        ]
+      ],
+      "foliage_regions": [
+        [
+          [
+            300,
+            330
+          ],
+          [
+            870,
+            330
+          ],
+          [
+            870,
+            925
+          ],
+          [
+            300,
+            925
+          ]
+        ],
+        [
+          [
+            575,
+            950
+          ],
+          [
+            870,
+            950
+          ],
+          [
+            870,
+            1150
+          ],
+          [
+            575,
+            1150
+          ]
+        ]
+      ],
+      "foliage_alpha": {
+        "low": 0.2,
+        "high": 0.6
+      },
+      "anchor": {
+        "px": 188,
+        "m": 0.5,
+        "what": "cube front face width"
+      },
+      "base_y_px": 1337,
+      "footprint_px": [
+        424,
+        853
+      ],
+      "suits_facade": [
+        "dark",
+        "light",
+        "mid"
+      ],
+      "foliage_gate": {
+        "min_sat": 0.16,
+        "exclude_hue": [
+          95,
+          135
+        ]
+      },
+      "exclude_regions": [
+        [
+          [
+            558,
+            670
+          ],
+          [
+            584,
+            670
+          ],
+          [
+            584,
+            768
+          ],
+          [
+            558,
+            768
+          ]
+        ],
+        [
+          [
+            585,
+            330
+          ],
+          [
+            745,
+            330
+          ],
+          [
+            745,
+            366
+          ],
+          [
+            585,
+            366
+          ]
+        ],
+        [
+          [
+            766,
+            465
+          ],
+          [
+            808,
+            465
+          ],
+          [
+            808,
+            560
+          ],
+          [
+            766,
+            560
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "white_pair",
+      "name": "White square planters (pair), flowering planting",
+      "source": "source/ref_white.png",
+      "crop": [
+        460,
+        600,
+        800,
+        1140
+      ],
+      "layout": "group",
+      "body_polygons": [
+        [
+          [
+            481,
+            934
+          ],
+          [
+            662,
+            943
+          ],
+          [
+            662,
+            1134
+          ],
+          [
+            481,
+            1117
+          ]
+        ],
+        [
+          [
+            652,
+            868
+          ],
+          [
+            783,
+            868
+          ],
+          [
+            783,
+            1107
+          ],
+          [
+            662,
+            1115
+          ],
+          [
+            662,
+            943
+          ],
+          [
+            652,
+            942
+          ]
+        ]
+      ],
+      "foliage_regions": [
+        [
+          [
+            488,
+            600
+          ],
+          [
+            800,
+            600
+          ],
+          [
+            800,
+            960
+          ],
+          [
+            488,
+            960
+          ]
+        ]
+      ],
+      "foliage_alpha": {
+        "low": 0.2,
+        "high": 0.6
+      },
+      "anchor": {
+        "px": 181,
+        "m": 0.45,
+        "what": "front box width"
+      },
+      "base_y_px": 1134,
+      "footprint_px": [
+        481,
+        783
+      ],
+      "suits_facade": [
+        "dark",
+        "mid",
+        "warm"
+      ],
+      "matte_crop": [
+        300,
+        380,
+        900,
+        1250
+      ]
+    }
+  ]
+}

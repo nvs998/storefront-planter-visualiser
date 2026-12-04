@@ -9,6 +9,13 @@ export type Assessment = {
   existing_greenery?: string;
   space_left_of_door?: boolean;
   space_right_of_door?: boolean;
+  people_or_objects_left?: boolean;
+  people_or_objects_right?: boolean;
+  vehicle_in_front_left?: boolean;
+  vehicle_in_front_right?: boolean;
+  ground_y_left?: number; // 0-1000 row where the pavement meets the facade
+  ground_y_right?: number;
+  other_doors?: number[][]; // [ymin, xmin, ymax, xmax], 0-1000
   facade_tone?: string;
   image_quality?: number;
   bareness?: number;
@@ -24,6 +31,7 @@ export type Attempt = {
   view?: { distance_m: number; heading: number; fov: number; date: string; pano_id: string };
   assessment?: Assessment;
   authors?: string[];
+  chosen?: boolean; // the accepted framing the pipeline used (set when several were accepted)
 };
 
 export type DoorHit = { side: string; door_box: number[]; footprint_strip: number[] };
@@ -66,6 +74,7 @@ export type Render = {
   harmonise?: { accepted: boolean; reason?: string; outside_mean_abs_diff?: number; threshold?: number };
   qa?: QA[];
   outcome?: string;
+  failed_checks?: string[];
 };
 
 export type Venue = {
@@ -77,6 +86,9 @@ export type Venue = {
   rating_count: number;
   website: string | null;
   maps_uri: string | null;
+  business_status?: string;
+  types?: string[];
+  query?: string;
 };
 
 export type Selected = {
@@ -106,6 +118,7 @@ export type Rejected = {
   reason: string;
   dir?: string;
   attempts?: Attempt[];
+  renders?: Render[]; // render-stage rejections: every product tried, with its checks and QA
 };
 
 export type Manifest = {
@@ -117,3 +130,13 @@ export type Manifest = {
   selected: Selected[];
   rejected: Rejected[];
 };
+
+// Client catalogue, copied from pipeline/catalog into public/catalog (Vercel builds web/ only).
+export type CatalogProduct = {
+  id: string;
+  name: string;
+  layout: string;
+  source: string; // "source/ref_*.png" in pipeline/catalog; served as catalog/ref_*.png
+  anchor: { px: number; m: number; what: string };
+};
+export type CutoutMeta = { px_per_m: number; base_y: number; footprint_x: [number, number] };
