@@ -83,20 +83,35 @@ function qaChecks(q: QA): { label: string; ok: boolean; info?: boolean }[] {
   ];
 }
 
-function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+// Short product names for sentences ("white planters chosen for contrast").
+const SHORT: Record<string, string> = {
+  charcoal_round: "charcoal planter", corten_pair: "corten planters", white_pair: "white planters",
+};
+
+// collapsed: the step body sits in a closed <details>, its title as the summary
+function Step({ n, title, collapsed, children }: { n: number; title: string; collapsed?: boolean; children: React.ReactNode }) {
   return (
     <li className="step">
       <span className="step-n">{n}</span>
       <div className="step-body">
-        <h3>{title}</h3>
-        {children}
+        {collapsed ? (
+          <details className="step-details">
+            <summary><h3>{title}</h3></summary>
+            {children}
+          </details>
+        ) : (
+          <>
+            <h3>{title}</h3>
+            {children}
+          </>
+        )}
       </div>
     </li>
   );
 }
 
-export default function VenueCard({ s, index, thumb, frontageSize }: {
-  s: Selected; index: number; thumb?: string; frontageSize?: { w: number; h: number };
+export default function VenueCard({ s, index, total, thumb, frontageSize }: {
+  s: Selected; index: number; total: number; thumb?: string; frontageSize?: { w: number; h: number };
 }) {
   const v = s.venue;
   const base = `data/${s.dir}/`;
@@ -131,19 +146,35 @@ export default function VenueCard({ s, index, thumb, frontageSize }: {
     render.qa?.find((q) => q.stage === "step2")?.image ?? (render.harmonise?.accepted ? `step2_${render.product}.jpg` : undefined);
   const problem2 = step2Problem(render, s.final_stage);
   const h = render.harmonise;
+  const sentQA = render.qa?.find((q) => q.send)?.result;
+  const productShort = SHORT[s.product] ?? s.product_name;
+  const freeSides = (["left", "right"] as const).filter((sd) => sideFree(usedA, sd));
+
+  // one line: why this venue was picked and what got sent
+  const why =
+    `Bare frontage (bareness ${a.bareness}/10, ${a.existing_greenery === "none" ? "no greenery" : `${a.existing_greenery} greenery`}), ` +
+    `clear pavement ${freeSides.length === 2 ? "on both sides" : freeSides.length ? `on the ${freeSides[0]}` : "beside the door"} of the door; ` +
+    `${a.facade_tone} facade, so ${productShort} for contrast; ` +
+    `${s.final_stage === "step2" ? "the AI-shadowed version" : "the cut-out version"} passed QA` +
+    `${sentQA?.realism !== undefined ? ` at realism ${sentQA.realism}/5` : ""}.`;
 
   return (
     <article className="card" id={v.place_id}>
       <header className="card-head">
-        <span className="num">{index + 1}</span>
         <div>
+          <p className="venue-n">Venue {index + 1} of {total}</p>
           <h2>{v.name}</h2>
           <p className="muted">{TYPE[v.primary_type] ?? v.primary_type.replace(/_/g, " ")} · {v.address}</p>
         </div>
       </header>
 
+      <Compare before={base + "frontage.jpg"} after={base + s.final_image} alt={v.name} />
+      <p className="caption">Drag to compare: the building is unchanged, only the planters are added. {s.capture.attribution}.</p>
+      <p className="why-line"><strong>Why this venue:</strong> {why}</p>
+
+      <h3 className="pipeline-head">How the pipeline got here</h3>
       <ol className="timeline">
-        <Step n={1} title="Found on Google Places">
+        <Step n={1} title="Found on Google Places" collapsed>
           <dl>
             <dt>Places type</dt>
             <dd>
@@ -152,7 +183,6 @@ export default function VenueCard({ s, index, thumb, frontageSize }: {
                 <span className="muted"> (also {v.types.filter((t) => t !== v.primary_type).slice(0, 3).join(", ")})</span>
               )}
             </dd>
-            <dt>Rating</dt><dd className="muted">not recorded in this run</dd>
             <dt>Reviews</dt><dd>{v.rating_count}</dd>
             {v.query && (<><dt>Search query</dt><dd>&ldquo;{v.query}&rdquo;</dd></>)}
           </dl>
@@ -163,20 +193,34 @@ export default function VenueCard({ s, index, thumb, frontageSize }: {
         </Step>
 
         <Step n={2} title={`Capture attempts (${attempts.length})`}>
+          {attempts.some((t) => !t.image) && (
+            <div className="chips">
+              {attempts.map((t, i) =>
+                t.image ? null : (
+                  <span key={i} className="chip">
+                    <strong className={t.accepted ? "ok-text" : "bad-text"}>{t.accepted ? "Accepted" : "Rejected"}</strong>
+                    {" "}· {t.source === "street_view" ? "Street View" : "Business photo"}, no image fetched: {t.reason}
+                  </span>
+                ),
+              )}
+            </div>
+          )}
           <div className="attempt-grid">
-            {attempts.map((t, i) => (
-              <figure key={i} className={t.accepted ? "ok" : "no"}>
-                {t.image ? <img src={base + t.image} alt={`attempt ${i + 1}`} loading="lazy" /> : <div className="noimg">no image fetched</div>}
-                <figcaption>
-                  <strong className={t.accepted ? "ok-text" : "bad-text"}>
-                    {t.accepted ? (used?.i === i ? "Accepted · used" : "Accepted") : "Rejected"}
-                  </strong>{" "}
-                  · {t.source === "street_view" ? "Street View" : "Business photo"}
-                  {t.view ? ` · ${t.view.heading}° / ${t.view.distance_m} m map distance` : ""}
-                  {!t.accepted && <span className="bad-text block">{t.reason}</span>}
-                </figcaption>
-              </figure>
-            ))}
+            {attempts.map((t, i) =>
+              !t.image ? null : (
+                <figure key={i} className={t.accepted ? "ok" : "no"}>
+                  <img src={base + t.image} alt={`attempt ${i + 1}`} loading="lazy" />
+                  <figcaption>
+                    <strong className={t.accepted ? "ok-text" : "bad-text"}>
+                      {t.accepted ? (used?.i === i ? "Accepted · used" : "Accepted") : "Rejected"}
+                    </strong>{" "}
+                    · {t.source === "street_view" ? "Street View" : "Business photo"}
+                    {t.view ? ` · ${t.view.heading}° / ${t.view.distance_m} m map distance` : ""}
+                    {!t.accepted && <span className="bad-text block">{t.reason}</span>}
+                  </figcaption>
+                </figure>
+              ),
+            )}
           </div>
           {accepted.length > 1 && used && (
             <p className="note">
@@ -220,7 +264,7 @@ export default function VenueCard({ s, index, thumb, frontageSize }: {
                 </svg>
               </div>
               <figcaption className="legend">
-                <span><i className="k-door" /> entrance_box</span>
+                <span><i className="k-door" /> detected entrance</span>
                 <span><i className="k-ground" /> ground line</span>
                 <span><i className="k-free" /> free space</span>
                 <span><i className="k-busy" /> not free</span>
@@ -232,7 +276,7 @@ export default function VenueCard({ s, index, thumb, frontageSize }: {
               <dt>Free right</dt><dd>{whyNotFree(usedA, "right")}</dd>
               <dt>Bareness</dt><dd>{a.bareness}/10</dd>
               <dt>Existing greenery</dt><dd>{a.existing_greenery}</dd>
-              <dt>Facade tone</dt><dd>{a.facade_tone} →</dd>
+              <dt>Facade tone</dt><dd>{a.facade_tone} → {productShort} chosen for contrast</dd>
               <dt>Product chosen</dt>
               <dd className="product">
                 {thumb && <img src={thumb} alt="" className="product-thumb" />}
@@ -245,7 +289,7 @@ export default function VenueCard({ s, index, thumb, frontageSize }: {
           </div>
         </Step>
 
-        <Step n={4} title="Scale">
+        <Step n={4} title="Scale" collapsed>
           <div className="split">
             <figure className="overlay">
               <div className="ov-wrap">
@@ -375,10 +419,6 @@ export default function VenueCard({ s, index, thumb, frontageSize }: {
           </div>
         </Step>
       </ol>
-
-      <h3 className="compare-head">Compare: building unchanged</h3>
-      <Compare before={base + "frontage.jpg"} after={base + s.final_image} alt={v.name} />
-      <p className="caption">{s.capture.attribution}.</p>
     </article>
   );
 }

@@ -67,6 +67,11 @@ export default function Page() {
     <main>
       <header className="hero">
         <p className="eyebrow">Prototype · storefront capture &amp; visualisation</p>
+        <h1>What these London entrances could look like</h1>
+        <p className="context">
+          A planter company wants to show London shop owners what their own entrance would look like with its
+          planters outside. This prototype does that automatically, from finding the venues to producing the image.
+        </p>
         <p className="lede">
           The pipeline found independent venues with bare frontages, captured each one&apos;s real entrance from
           Street View (or the venue&apos;s Google photos when Street View failed), and placed the client&apos;s actual
@@ -135,6 +140,7 @@ export default function Page() {
               key={s.venue.place_id}
               s={s}
               index={i}
+              total={selected.length}
               thumb={productById[s.product] ? `catalog/thumb_${s.product}.png` : undefined}
               frontageSize={jpegSize(path.join(process.cwd(), "public", "data", s.dir, "frontage.jpg"))}
             />

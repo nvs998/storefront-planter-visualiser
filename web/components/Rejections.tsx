@@ -159,7 +159,9 @@ export default function Rejections({ m }: { m: Manifest }) {
             <div className="examples">
               {examples.map(({ r, t, cat }, i) => (
                 <figure key={i}>
-                  <img src={`data/${r.dir}/${t.image}`} alt={`${r.name}: rejected frame`} loading="lazy" />
+                  <a href={`data/${r.dir}/${t.image}`} target="_blank" rel="noopener" title="Open full image">
+                    <img src={`data/${r.dir}/${t.image}`} alt={`${r.name}: rejected frame`} loading="lazy" />
+                  </a>
                   <figcaption>
                     <strong>{cat}</strong>
                     <span className="muted">{r.name} · {t.source === "street_view" ? "Street View" : "Business photo"}</span>
@@ -179,13 +181,15 @@ export default function Rejections({ m }: { m: Manifest }) {
     },
     {
       key: "render", n: 3, title: "Render / QA", rows: render,
-      what: "Each product is composited at door-measured scale and must pass the geometry gates; the image (AI-shadowed, then cut-out only) must then pass the QA judge: realism ≥ 3, grounded, plausible scale, entrance clear, product and building unaltered.",
+      what: "Each product is composited at door-measured scale and must pass the geometry gates; the image (AI-shadowed, then cut-out only) must then pass the QA judge. Both its verdict (\"send\") and its realism score (at least 3/5) must pass, and the planters must be grounded, plausibly scaled, clear of the entrance, true to the product, with the building unaltered.",
       body: (
         <div className="reject-cards">
           {renderCards.map(({ r, tried, best }) => (
             <article key={r.name} className="reject-card">
               {best ? (
-                <img src={`data/${r.dir}/${best.q.image}`} alt={`${r.name}: best rejected render`} loading="lazy" />
+                <a href={`data/${r.dir}/${best.q.image}`} target="_blank" rel="noopener" title="Open full image">
+                  <img src={`data/${r.dir}/${best.q.image}`} alt={`${r.name}: best rejected render`} loading="lazy" />
+                </a>
               ) : (
                 <div className="noimg">no render saved (failed geometry gates)</div>
               )}
