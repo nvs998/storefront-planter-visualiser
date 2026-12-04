@@ -16,8 +16,10 @@ export default function Compare({ before, after, alt }: { before: string; after:
         style={{ clipPath: `inset(0 0 0 ${pos}%)` }}
       />
       <div className="compare-line" style={{ left: `${pos}%` }} aria-hidden />
-      <span className="compare-tag left">Today</span>
-      <span className="compare-tag right">With planters</span>
+      {/* Labels ride either side of the line, so each always sits on its own image. Near an edge a
+          label slides out of view with its side (the frame clips it). */}
+      <span className="compare-tag left" style={{ left: `${pos}%` }}>Today</span>
+      <span className="compare-tag right" style={{ left: `${pos}%` }}>With planters</span>
       <input
         type="range"
         min={0}
